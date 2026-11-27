@@ -39,4 +39,23 @@
     <string name="view_record_file">全部记录</string>
     <string name="extensions">扩展功能</string>
     <string name="settings">设  置</string>
+
+    <!-- 模块 App 内触发的热重载（LSPosed 服务 API 102） -->
+    <string name="hot_reload">热重载模块</string>
+    <string name="hot_reload_no_service">未连接到 LSPosed 服务：需要 LSPosed 2.1.0 及以上，且模块已启用</string>
+    <string name="hot_reload_unsupported_api">框架服务 API 版本过低（%1$d），热重载需要 API 102</string>
+    <string name="hot_reload_no_target">没有正在运行的已 Hook 进程，请先打开支付宝</string>
+    <string name="hot_reload_confirm">热重载会让 %1$s 重新加载新安装的模块代码，正在执行的任务会中断。确定继续？</string>
+    <string name="hot_reloading">正在热重载…</string>
+    <string name="hot_reload_succeeded">热重载完成，新代码已生效</string>
+    <string name="hot_reload_refused">旧模块拒绝了本次重载</string>
+    <string name="hot_reload_failed_msg">热重载失败：%1$s</string>
+    <string name="hot_reload_unsupported">当前框架不支持对该进程热重载</string>
+    <string name="hot_reload_in_progress">该进程正在热重载，请稍候</string>
+    <string name="hot_reload_process_died">进程已退出，热重载未完成</string>
+    <string name="hot_reload_error">热重载请求失败</string>
+    <string name="hot_reload_state_up_to_date">已是最新代码</string>
+    <string name="hot_reload_state_stale">可重载</string>
+    <string name="hot_reload_state_reloading">重载中</string>
+    <string name="hot_reload_state_failed">上次重载失败</string>
 </resources>

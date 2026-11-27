@@ -14,6 +14,7 @@
 
     <application
         android:allowBackup="true"
+        android:description="@string/module_description"
         android:icon="@drawable/logo"
         android:label="@string/app_name"
         android:requestLegacyExternalStorage="true"
@@ -22,22 +23,9 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="q">
 
-        <meta-data
-            android:name="xposedmodule"
-            android:value="true" />
-
-        <meta-data
-            android:name="xposeddescription"
-            android:value="勿以恶小而为之，勿以善小而不为。" />
-
-        <meta-data
-            android:name="xposedminversion"
-            android:value="54" />
-
-        <meta-data
-            android:name="xposedscope"
-            android:resource="@array/xposed_scopes" />
-
+        <!-- libxposed API 102：模块身份与静态作用域由 META-INF/xposed(
+             java_init.list / scope.list / module.prop )声明，
+             模块名取 android:label，模块描述取 android:description。 -->
 
         <activity
             android:name="io.github.Dragon813.sesame.ui.MainActivity"
@@ -86,6 +74,15 @@
             android:resizeableActivity="true"
             tools:targetApi="n" />
 
+        <!-- 接收 LSPosed 下发的服务 Binder（用于 App 内按钮触发热重载）。
+             地址固定为 <applicationId>.XposedService，与框架约定一致。 -->
+        <provider
+            android:name="io.github.Dragon813.sesame.xposed.service.XposedServiceProvider"
+            android:authorities="${applicationId}.XposedService"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
     </application>
 

@@ -92,6 +92,11 @@ public final class PuzzleCaptchaSolver {
         return thread;
     });
 
+    /** 热重载：停止后台求解线程。 */
+    public static void shutdownForHotReload() {
+        WORKER.shutdownNow();
+    }
+
     // 以下仅主线程访问
     private static boolean polling;
     private static boolean busy;

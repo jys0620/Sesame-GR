@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Sesame</string>
+    <!-- libxposed API 102 模块描述（替代旧的 xposeddescription meta-data） -->
+    <string name="module_description">勿以恶小而为之，勿以善小而不为。</string>
  <string name="start_message" tools:ignore="MissingTranslation">
 本APP是为了学习研究而开发，免费且开源，禁止用于任何商业用途，并禁止二次修改后闭源发布。请于24小时内卸载本APP。更新QQ群：694474777(需QQ大于64级)，群内互相帮助，无排他性，下载访问https://github.com/Dragon813/Sesame-GR/releases。\n
 \n
@@ -329,4 +331,23 @@
     <string name="view_record_file">View record file</string>
     <string name="extensions">Extensions</string>
     <string name="settings">Settings</string>
+
+    <!-- 模块 App 内触发的热重载（LSPosed 服务 API 102） -->
+    <string name="hot_reload">Hot reload module</string>
+    <string name="hot_reload_no_service">LSPosed service not connected: requires LSPosed 2.1.0+ and this module enabled</string>
+    <string name="hot_reload_unsupported_api">Framework service API is too old (%1$d); hot reload requires API 102</string>
+    <string name="hot_reload_no_target">No hooked process is running. Open Alipay first</string>
+    <string name="hot_reload_confirm">Hot reload makes %1$s load the newly installed module code. Running tasks will be interrupted. Continue?</string>
+    <string name="hot_reloading">Reloading…</string>
+    <string name="hot_reload_succeeded">Hot reload finished, new code is active</string>
+    <string name="hot_reload_refused">The old module refused to reload</string>
+    <string name="hot_reload_failed_msg">Hot reload failed: %1$s</string>
+    <string name="hot_reload_unsupported">This process does not support hot reload</string>
+    <string name="hot_reload_in_progress">This process is already reloading, please wait</string>
+    <string name="hot_reload_process_died">The process died before reload finished</string>
+    <string name="hot_reload_error">Hot reload request failed</string>
+    <string name="hot_reload_state_up_to_date">up to date</string>
+    <string name="hot_reload_state_stale">reloadable</string>
+    <string name="hot_reload_state_reloading">reloading</string>
+    <string name="hot_reload_state_failed">last reload failed</string>
 </resources>

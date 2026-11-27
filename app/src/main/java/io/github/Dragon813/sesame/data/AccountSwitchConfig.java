@@ -94,6 +94,19 @@ public final class AccountSwitchConfig {
      * 启动后台文件监视：配置文件可能被模块 App 进程改写，
      * 这里按修改时间异步刷新内存快照，避免每次读取都在调用线程 stat 文件。
      */
+    /**
+     * 热重载：停止配置文件监视线程。
+     */
+    public static void shutdownForHotReload() {
+        synchronized (LOCK) {
+            Thread watcher = fileWatcher;
+            fileWatcher = null;
+            if (watcher != null) {
+                watcher.interrupt();
+            }
+        }
+    }
+
     private static void startFileWatcherLocked() {
         if (fileWatcher != null) {
             return;

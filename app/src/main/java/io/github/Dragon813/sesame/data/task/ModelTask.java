@@ -27,6 +27,12 @@ public abstract class ModelTask extends Model {
 
     private static final ThreadPoolExecutor MAIN_THREAD_POOL = new ThreadPoolExecutor(getModelArray().length, Integer.MAX_VALUE, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());
 
+    /** 热重载：停止模块持有的线程池，避免旧一代 ClassLoader 被工作线程长期持有。 */
+    public static void shutdownForHotReload() {
+        MAIN_THREAD_POOL.shutdownNow();
+        MAIN_TASK_MAP.clear();
+    }
+
     private final Map<String, ChildModelTask> childTaskMap = new ConcurrentHashMap<>();
 
     private ChildTaskExecutor childTaskExecutor;

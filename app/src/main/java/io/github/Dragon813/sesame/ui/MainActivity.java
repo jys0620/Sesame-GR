@@ -288,6 +288,7 @@ public class MainActivity extends BaseActivity {
         menu.add(0, 10, 11, R.string.hide_the_application_icon).setCheckable(true).setChecked(state > PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
         menu.add(0, 11, 12, R.string.language_simplified_chinese).setCheckable(true).setChecked(AppConfig.INSTANCE.getLanguageSimplifiedChinese());
         menu.add(0, 12, 13, R.string.settings);
+        menu.add(0, 14, 14, R.string.hot_reload);
         return super.onCreateOptionsMenu(menu);
     }
 
@@ -389,6 +390,10 @@ public class MainActivity extends BaseActivity {
                 Intent githubIt = new Intent(this, HtmlViewerActivity.class);
                 githubIt.setData(Uri.parse("https://github.com/Dragon813/Sesame-GR/releases"));
                 startActivity(githubIt);
+                break;
+
+            case 14:
+                HotReloadDialog.show(this);
                 break;
         }
         return super.onOptionsItemSelected(item);

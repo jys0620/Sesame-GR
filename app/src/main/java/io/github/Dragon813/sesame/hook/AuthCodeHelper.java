@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.hook;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.Log;
 import java.util.HashMap;
 import java.util.Collections;

@@ -1,7 +1,7 @@
 package io.github.Dragon813.sesame.util.idMap;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import lombok.Getter;
 
 import io.github.Dragon813.sesame.entity.UserEntity;

@@ -18,8 +18,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XC_MethodHook;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 
 /**
  * A simplified PageManager - only keeps Activity monitoring and Dialog tracking.

@@ -52,6 +52,7 @@ android {
     }
     buildFeatures {
         buildConfig = true // 显式启用 BuildConfig
+        aidl = true // 模块 App 侧的 LSPosed 服务接口用 AIDL 声明
     }
     ext {
         applicationName = "Sesame"
@@ -96,7 +97,9 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
     //noinspection GradleCompatible
     implementation 'com.android.support:appcompat-v7:28.0.0'
-    compileOnly 'de.robv.android.xposed:api:82'
+    // libxposed API 102（现代 Xposed 模块 API，运行时由框架提供，不打包进 APK）
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    // androidx.annotation 由 appcompat 传递提供（1.0.0），显式升版本会与传递约束冲突
     compileOnly group: 'org.projectlombok', name: 'lombok', version: '1.18.32'
     annotationProcessor group: 'org.projectlombok', name: 'lombok', version: '1.18.32'
     implementation 'com.elvishew:xlog:1.11.0'

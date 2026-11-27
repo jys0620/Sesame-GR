@@ -1,7 +1,7 @@
 package io.github.Dragon813.sesame.hook;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XC_MethodHook;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;

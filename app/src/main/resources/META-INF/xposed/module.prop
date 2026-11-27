@@ -1,0 +1,8 @@
+# libxposed module configuration (API 102)
+minApiVersion=102
+targetApiVersion=102
+# Static scope: users cannot apply this module to apps outside scope.list
+staticScope=true
+
+# 模块 APK 更新后由框架自动热重载，无需重启支付宝进程
+autoHotReload=true

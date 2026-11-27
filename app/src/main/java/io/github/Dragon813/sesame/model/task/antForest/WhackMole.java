@@ -36,6 +36,11 @@ public class WhackMole {
             new LinkedBlockingQueue<>(),
             r -> new Thread(r, "WhackMole-Worker")
     );
+
+    /** 热重载：停止击打任务线程池。 */
+    public static void shutdownForHotReload() {
+        EXECUTOR.shutdownNow();
+    }
     private static final AtomicLong startTime = new AtomicLong(0);
     private static volatile boolean isRunning = false;
     

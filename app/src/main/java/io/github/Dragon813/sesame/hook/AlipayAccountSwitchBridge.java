@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.data.AccountSwitchConfig;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;

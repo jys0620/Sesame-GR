@@ -25,8 +25,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import dalvik.system.DexFile;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XC_MethodHook;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.FeatureFlagStore;
 import io.github.Dragon813.sesame.util.Log;
 

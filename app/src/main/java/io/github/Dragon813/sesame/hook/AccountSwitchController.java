@@ -137,6 +137,28 @@ public final class AccountSwitchController {
         }
     }
 
+    /** 热重载：停止调度线程与执行器，旧一代不再参与切号。 */
+    public static void shutdownForHotReload() {
+        synchronized (LOCK) {
+            if (scheduler != null) {
+                scheduler.shutdownNow();
+                scheduler = null;
+            }
+            if (switchExecutor != null) {
+                switchExecutor.shutdownNow();
+                switchExecutor = null;
+            }
+            if (syncExecutor != null) {
+                syncExecutor.shutdownNow();
+                syncExecutor = null;
+            }
+            host = null;
+            paused = false;
+            switching = false;
+            awaitingResume = false;
+        }
+    }
+
     /** 主任务被暂停（切号中/轮次等待中）时，ApplicationHook 不应执行新一轮任务。 */
     public static boolean isPaused() {
         return paused;

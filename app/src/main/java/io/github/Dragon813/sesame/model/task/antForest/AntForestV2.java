@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.data.ConfigV2;
 import io.github.Dragon813.sesame.data.ModelFields;
 import io.github.Dragon813.sesame.data.ModelGroup;

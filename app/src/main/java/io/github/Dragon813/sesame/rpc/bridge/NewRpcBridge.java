@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.rpc.bridge;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.entity.RpcEntity;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.model.normal.base.BaseModel;

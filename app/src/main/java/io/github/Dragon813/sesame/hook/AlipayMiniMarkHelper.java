@@ -1,7 +1,7 @@
 package io.github.Dragon813.sesame.hook;
 
 import dalvik.system.DexFile;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.Log;
 
 import java.io.File;
