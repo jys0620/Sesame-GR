@@ -171,8 +171,9 @@ def syncUserGuide = tasks.register("syncUserGuide") {
 tasks.named("preBuild").configure { dependsOn syncUserGuide }
 
 dependencies {
-    //noinspection GradleCompatible
-    implementation 'com.android.support:appcompat-v7:28.0.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    // AGP 9 要求矢量图与矢量动画库拥有各自独立的 namespace。
+    implementation 'androidx.vectordrawable:vectordrawable-animated:1.2.0'
     // 框架提供模块 API。应用只打包官方服务客户端。
     compileOnly 'io.github.libxposed:api:102.0.0'
     implementation 'io.github.libxposed:service:102.0.0'
