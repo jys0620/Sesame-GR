@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.mtop.bridge;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 
 /**
@@ -18,11 +18,11 @@ public class MtopHook {
         synchronized (MtopHook.class) {
             if (instance != null) return instance;
             try {
-                Class<?> laa = XposedHelpers.findClass(
+                Class<?> laa = Members.findClass(
                     "com.alipay.mobile.framework.LauncherApplicationAgent", loader);
-                Object app = XposedHelpers.callStaticMethod(laa, "getInstance");
-                Object ctx = XposedHelpers.callMethod(app, "getMicroApplicationContext");
-                Object svc = XposedHelpers.callMethod(ctx, "findServiceByInterface",
+                Object app = Members.callStaticMethod(laa, "getInstance");
+                Object ctx = Members.callMethod(app, "getMicroApplicationContext");
+                Object svc = Members.callMethod(ctx, "findServiceByInterface",
                     "com.alipay.android.phone.mobilesdk.mtop.MtopService");
                 if (svc != null) {
                     instance = svc;

@@ -1,5 +1,9 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import static io.github.Dragon813.sesame.hook.SimplePageManager.addHandler;
 import static io.github.Dragon813.sesame.hook.SimplePageManager.enableWindowMonitoring;
 
@@ -24,12 +28,9 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import android.app.AlertDialog;
 
-import de.robv.android.xposed.XC_MethodHook;
 
 import androidx.fragment.app.Fragment;
 
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -54,23 +55,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.IXposedHookZygoteInit;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XC_MethodReplacement;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
 import io.github.Dragon813.sesame.BuildConfig;
 import io.github.Dragon813.sesame.data.AccountSwitchConfig;
 import io.github.Dragon813.sesame.data.ConfigV2;
 import io.github.Dragon813.sesame.data.Model;
-import io.github.Dragon813.sesame.data.RunType;
 import io.github.Dragon813.sesame.data.TokenConfig;
-import io.github.Dragon813.sesame.data.ViewAppInfo;
 import io.github.Dragon813.sesame.data.task.BaseTask;
 import io.github.Dragon813.sesame.data.task.ModelTask;
-import io.github.Dragon813.sesame.dingtalk.DdHostEntry;
 import io.github.Dragon813.sesame.entity.AlipayVersion;
 import io.github.Dragon813.sesame.entity.FriendWatch;
 import io.github.Dragon813.sesame.entity.RpcEntity;
@@ -101,17 +92,12 @@ import io.github.Dragon813.sesame.util.TimeUtil;
 import io.github.Dragon813.sesame.util.idMap.UserIdMap;
 import lombok.Getter;
 
-public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
+public class ApplicationHook {
 
     private static final String TAG = ApplicationHook.class.getSimpleName();
 
     /** 宿主包名校验只执行一次，等价于原 libsesame.so 的 JNI_OnLoad 只执行一次 */
     private static final AtomicBoolean HOST_CHECKED = new AtomicBoolean(false);
-
-    /** zygote 入口（无临时 hook 需求时留空实现） */
-    @Override
-    public void initZygote(StartupParam startupParam) {
-    }
 
     /**
      * 等价替换原 libsesame.so 在支付宝分支的「芝麻开门:阿里巴巴」提示。
@@ -246,9 +232,9 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
 
     private static PendingIntent alarm0Pi;
 
-    private static XC_MethodHook.Unhook rpcRequestUnhook;
+    private static Interceptor.Unhook rpcRequestUnhook;
 
-    private static XC_MethodHook.Unhook rpcResponseUnhook;
+    private static Interceptor.Unhook rpcResponseUnhook;
 
     private static BroadcastReceiver broadcastReceiver = null;
 
@@ -258,85 +244,78 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
         ApplicationHook.offline = offline;
     }
 
-    @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        // 先提取进程名并赋值给全局变量
-        processName = lpparam.processName; // 新增：将 Xposed 提供的进程名赋值给全局变量
-        // 注入探针：无条件记录（不依赖开关/配置/context），用于确认小程序子进程是否被 Xposed 注入
-        try {
-            XposedBridge.log("[Sesame] inject pkg=" + lpparam.packageName
-                    + " proc=" + lpparam.processName + " ver=" + modelVersion);
-        } catch (Throwable ignored) {
-        }
-        try {
-            Log.debug("Xposed注入: pkg=" + lpparam.packageName
-                    + " proc=" + lpparam.processName + " ver=" + modelVersion);
-        } catch (Throwable ignored) {
-        }
-        // 钉钉: 仅主进程部署“贴贴浇水”, 任何失败都不影响支付宝侧
-        if (DdHostEntry.PACKAGE_NAME.equals(lpparam.packageName)
-                && DdHostEntry.PACKAGE_NAME.equals(lpparam.processName)) {
-            try {
-                DdHostEntry.install(lpparam);
-            } catch (Throwable t) {
-                Log.printStackTrace(TAG, t);
-            }
-            return;
-        }
-        // Hook验证码关闭功能
-        if (Objects.equals(BuildConfig.APPLICATION_ID, lpparam.packageName)) {
-            try {
-                XposedHelpers.callStaticMethod(lpparam.classLoader.loadClass(ViewAppInfo.class.getName()), "setRunTypeByCode", RunType.MODEL.getCode());
-            } catch (ClassNotFoundException e) {
-                Log.printStackTrace(e);
-            }
-        } else if (ClassUtil.PACKAGE_NAME.equals(lpparam.packageName) && ClassUtil.PACKAGE_NAME.equals(lpparam.processName)) {
-            if (hooked) {
-                return;
-            }
-            classLoader = lpparam.classLoader;
+    private static Application hostApplication;
+    private static Context receiverOwner;
+    private static volatile long nextExecution;
 
+    public static Application currentApplication() {
+        return hostApplication;
+    }
 
-            XposedHelpers.findAndHookMethod(Application.class, "attach", Context.class, new XC_MethodHook() {
+    public static Service currentService() {
+        return service;
+    }
+
+    public static long nextExecution() {
+        return nextExecution;
+    }
+
+    public static boolean freezeIfIdle() {
+        if (PuzzleCaptchaSolver.isWorking()) return false;
+        if (ClassUtil.PACKAGE_NAME.equals(processName)) {
+            Thread task = mainTask == null ? null : mainTask.getThread();
+            if ((task != null && task.isAlive()) || (init && !ModelTask.isAllTaskFinished())
+                    || !AccountSwitchController.canReload()) return false;
+        }
+        return Lifetime.freezeIfIdle();
+    }
+
+    public static void retire() {
+        if (receiverOwner != null && broadcastReceiverRegistered) {
+            Lifetime.runCleanup(() -> receiverOwner.unregisterReceiver(broadcastReceiver));
+            broadcastReceiverRegistered = false;
+        }
+        if (mainHandler != null) mainHandler.removeCallbacksAndMessages(null);
+        if (ClassUtil.PACKAGE_NAME.equals(processName)) {
+            Lifetime.runCleanup(AccountSwitchController::retire);
+            Lifetime.runCleanup(() -> ModuleHttpServerManager.getInstance().stop());
+            if (service != null) {
+                Lifetime.runCleanup(ApplicationHook::unsetWakenAtTimeAlarm);
+                Lifetime.runCleanup(() -> destroyHandler(true));
+                Lifetime.runCleanup(FriendWatch::unload);
+                Lifetime.runCleanup(Statistics::unload);
+            }
+        }
+        init = false;
+        service = null;
+        hostApplication = null;
+        receiverOwner = null;
+        context = null;
+    }
+
+    public void install(ClassLoader host, String process, Application restored, Service running, long next) {
+        processName = process;
+        classLoader = host;
+        Callbacks.log("[Sesame] " + processName + " " + modelVersion);
+        // 首次安装在 attach 后初始化，重载时宿主 Application 已存在。
+        if (restored == null) {
+            Callbacks.findAndHookMethod(Application.class, "attach", Context.class, new Interceptor() {
                 @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                    context = (Context) param.args[0];
-                    // 主进程启动即注册状态广播接收器, 不再只依赖 RuntimePowerService.onCreate
-                    // (服务未启动时状态探测没人回包, 模块状态会被误显示为"已关闭")
-                    try {
-                        registerBroadcastReceiver(context);
-                    } catch (Throwable t) {
-                        Log.printStackTrace(TAG, t);
-                    }
-                    alipayVersion = new AlipayVersion(context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName);
-                    // 各初始化独立try-catch, 互不影响, 避免一个失败导致AuthCodeHelper未初始化
-                    try {
-                        AlipayMiniMarkHelper.init(classLoader);
-                    } catch (Throwable t) {
-                        Log.printStackTrace(t);
-                    }
-                    try {
-                        AuthCodeHelper.init(classLoader);
-                        // 反射调用授权服务可能较慢，放到后台线程，避免阻塞宿主启动/登录
-                        runInBackground("Sesame-AuthCode",
-                                () -> AuthCodeHelper.getAuthCode("2021005114632037"));
-                    } catch (Throwable t) {
-                        Log.printStackTrace(t);
-                    }
-                    // Hook 安装（含账号包 dex 扫描）同样移到后台，避免拖慢登录页首帧
-                    scheduleFeatureHooks();
-                    super.afterHookedMethod(param);
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!param.hasThrowable()) attachHost((Application) param.thisObject, (Context) param.args[0]);
                 }
             });
+        }
+        if (ClassUtil.PACKAGE_NAME.equals(processName)) {
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.nebulaappproxy.api.rpc.H5AppRpcUpdate", classLoader, "matchVersion", classLoader.loadClass(ClassUtil.H5PAGE_NAME), Map.class, String.class, XC_MethodReplacement.returnConstant(false));
+                Callbacks.findAndHookMethod("com.alipay.mobile.nebulaappproxy.api.rpc.H5AppRpcUpdate", classLoader, "matchVersion", classLoader.loadClass(ClassUtil.H5PAGE_NAME), Map.class, String.class, Interceptor.returnConstant(false));
                 Log.i(TAG, "hook matchVersion successfully");
             } catch (Throwable t) {
                 Log.error(TAG, "hook matchVersion err:");
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.quinox.LauncherActivity", classLoader, "onResume", new XC_MethodHook() {
+                Callbacks.findAndHookMethod("com.alipay.mobile.quinox.LauncherActivity", classLoader, "onResume", new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         Log.i(TAG, "Activity onResume");
@@ -376,7 +355,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("android.app.Service", classLoader, "onCreate", new XC_MethodHook() {
+                Callbacks.findAndHookMethod("android.app.Service", classLoader, "onCreate", new Interceptor() {
 
                     @SuppressLint({"WakelockTimeout", "UnsafeDynamicallyLoadedCode"})
                     @Override
@@ -387,138 +366,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                             return;// 非目标 Service，直接返回，保障只处理支付宝前台服务
                         }
 
-                        // 2. 兜底赋值全局 context（对应 Kotlin appContext 的二次赋值）
-                        context = appService.getApplicationContext(); // 获取应用全局上下文，更新全局变量
-                        service = appService; // 存储 Service 实例，供后续复用
-
-                        // 3. 调用 registerBroadcastReceiver，传入 Application Context
-                        // 与 Application.attach 阶段保持同一个 Context，避免注销时 "Receiver not registered"
-                        // 统一使用 Application Context 注册/注销，避免 Service 重建时用不同 Context 注销
-                        // 导致 "Receiver not registered" 异常
-                        registerBroadcastReceiver(context);
-
-                        Log.i(TAG, "Service onCreate");
-                        context = appService.getApplicationContext();
-                        service = appService;
-                        mainHandler = new Handler(Looper.getMainLooper());
-                        checkHostPackage(context);
-                        mainTask = BaseTask.newInstance("MAIN_TASK", new Runnable() {
-
-                            private volatile long lastExecTime = 0;
-
-                            @Override
-                            public void run() {
-                                if (!init) {
-                                    return;
-                                }
-                                // 自动切号：切号中/轮次等待中不再启动新一轮任务
-                                if (AccountSwitchController.isPaused()) {
-                                    Log.record("自动切号中，暂停任务执行");
-                                    return;
-                                }
-                                Log.record("应用版本：" + alipayVersion.getVersionString());
-                                Log.record("模块版本：" + modelVersion + "（交流更新QQ群：694474777）");
-                                Log.record("开始执行");
-                                // 每轮信息日志空行分隔(扩展功能按钮的森林日志输出保持不变)
-                                Log.infoNewLine();
-                                try {
-                                    int checkInterval = BaseModel.getCheckInterval().getValue();
-                                    if (lastExecTime + 2000 > System.currentTimeMillis()) {
-                                        Log.record("执行间隔较短，跳过执行");
-                                        execDelayedHandler(checkInterval);
-                                        return;
-                                    }
-                                    updateDay();
-                                    String targetUid = getUserId();
-                                    String currentUid = UserIdMap.getCurrentUid();
-                                    if (targetUid == null || currentUid == null) {
-                                        Log.record("用户为空，放弃执行");
-                                        reLogin();
-                                        return;
-                                    }
-                                    if (!targetUid.equals(currentUid)) {
-                                        Log.record("开始切换用户");
-                                        Toast.show("开始切换用户");
-                                        reLogin();
-                                        return;
-                                    }
-                                    // 自动统计被浇水与浇水情况(必须在账号一致性校验之后: 多账号切换时UserIdMap好友表已确认是当前账号的,getShowName才能正确转昵称)
-                                    try {
-                                        Status.getWateredFriendToday(true);
-                                        Status.getWateringFriendToday(true);
-                                    } catch (Throwable t) {
-                                        Log.error(TAG, "自动统计浇水情况失败:");
-                                        Log.printStackTrace(TAG, t);
-                                    }
-                                    lastExecTime = System.currentTimeMillis();
-                                    try {
-                                        FutureTask<Boolean> checkTask = new FutureTask<>(AntMemberRpcCall::check);
-                                        Thread checkThread = new Thread(checkTask);
-                                        checkThread.start();
-                                        if (!checkTask.get(10, TimeUnit.SECONDS)) {
-                                            long waitTime = 10000 - System.currentTimeMillis() + lastExecTime;
-                                            if (waitTime > 0) {
-                                                Thread.sleep(waitTime);
-                                            }
-                                            Log.record("执行失败：检查超时");
-                                            Log.error("执行失败：检查超时");
-                                            reLogin();
-                                            return;
-                                        }
-                                        reLoginCount.set(0);
-                                    } catch (InterruptedException | ExecutionException |
-                                             TimeoutException e) {
-                                        Log.record("执行失败：检查中断");
-                                        Log.error("执行失败：检查中断");
-                                        reLogin();
-                                        return;
-                                    } catch (Exception e) {
-                                        Log.record("执行失败：检查异常");
-                                        Log.error("执行失败：检查异常");
-                                        reLogin();
-                                        Log.printStackTrace(TAG, e);
-                                        return;
-                                    }
-                                    TaskCommon.update();
-                                    ModelTask.startAllTask(false);
-                                    AccountSwitchController.onTasksStarted();
-                                    lastExecTime = System.currentTimeMillis();
-
-                                    try {
-                                        List<String> execAtTimeList = BaseModel.getExecAtTimeList().getValue();
-                                        if (execAtTimeList != null) {
-                                            Calendar lastExecTimeCalendar = TimeUtil.getCalendarByTimeMillis(lastExecTime);
-                                            Calendar nextExecTimeCalendar = TimeUtil.getCalendarByTimeMillis(lastExecTime + checkInterval);
-                                            for (String execAtTime : execAtTimeList) {
-                                                Calendar execAtTimeCalendar = TimeUtil.getTodayCalendarByTimeStr(execAtTime);
-                                                if (execAtTimeCalendar != null && lastExecTimeCalendar.compareTo(execAtTimeCalendar) < 0 && nextExecTimeCalendar.compareTo(execAtTimeCalendar) > 0) {
-                                                    Log.record("设置定时执行:" + execAtTime);
-                                                    execDelayedHandler(execAtTimeCalendar.getTimeInMillis() - lastExecTime);
-                                                    FileUtil.clearLog();
-                                                    return;
-                                                }
-                                            }
-                                        }
-                                    } catch (Exception e) {
-                                        Log.error(TAG, "execAtTime err:");
-                                        Log.printStackTrace(TAG, e);
-                                    }
-
-                                    execDelayedHandler(checkInterval);
-                                    FileUtil.clearLog();
-                                } catch (Exception e) {
-                                    Log.record("执行异常:");
-                                    Log.error("执行异常:");
-                                    Log.printStackTrace(e);
-                                }
-                            }
-                        });
-                        dayCalendar = Calendar.getInstance();
-                        Statistics.load();
-                        FriendWatch.load();
-                        if (initHandler(true)) {
-                            init = true;
-                        }
+                        serviceReady(appService, false, 0);
                     }
                 });
                 Log.i(TAG, "hook service onCreate successfully");
@@ -527,7 +375,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("android.app.Service", classLoader, "onDestroy", new XC_MethodHook() {
+                Callbacks.findAndHookMethod("android.app.Service", classLoader, "onDestroy", new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         Service service = (Service) param.thisObject;
@@ -536,7 +384,11 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                         }
                         Log.record("支付宝前台服务被销毁");
                         NotificationUtil.updateStatusText("支付宝前台服务被销毁");
+                        if (ApplicationHook.service != service) return;
                         destroyHandler(true);
+                        ApplicationHook.service = null;
+                        init = false;
+                        nextExecution = 0;
                         FriendWatch.unload();
                         Statistics.unload();
                         restartByBroadcast();
@@ -547,89 +399,235 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackground", XC_MethodReplacement.returnConstant(false));
+                Callbacks.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackground", Interceptor.returnConstant(false));
             } catch (Throwable t) {
                 Log.error(TAG, "hook FgBgMonitorImpl method 1 err:");
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackground", boolean.class, XC_MethodReplacement.returnConstant(false));
+                Callbacks.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackground", boolean.class, Interceptor.returnConstant(false));
             } catch (Throwable t) {
                 Log.error(TAG, "hook FgBgMonitorImpl method 2 err:");
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackgroundV2", XC_MethodReplacement.returnConstant(false));
+                Callbacks.findAndHookMethod("com.alipay.mobile.common.fgbg.FgBgMonitorImpl", classLoader, "isInBackgroundV2", Interceptor.returnConstant(false));
             } catch (Throwable t) {
                 Log.error(TAG, "hook FgBgMonitorImpl method 3 err:");
                 Log.printStackTrace(TAG, t);
             }
             try {
-                XposedHelpers.findAndHookMethod("com.alipay.mobile.common.transport.utils.MiscUtils", classLoader, "isAtFrontDesk", classLoader.loadClass("android.content.Context"), XC_MethodReplacement.returnConstant(true));
+                Callbacks.findAndHookMethod("com.alipay.mobile.common.transport.utils.MiscUtils", classLoader, "isAtFrontDesk", classLoader.loadClass("android.content.Context"), Interceptor.returnConstant(true));
                 Log.i(TAG, "hook MiscUtils successfully");
             } catch (Throwable t) {
                 Log.error(TAG, "hook MiscUtils err:");
                 Log.printStackTrace(TAG, t);
             }
             hooked = true;
-            Log.i(TAG, "load success: " + lpparam.packageName);
-        } else if (ClassUtil.PACKAGE_NAME.equals(lpparam.packageName)) {
-            // 支付宝非主进程（如小程序独立进程 :nebula/:tinyapp 等）：仅安装小程序网络记录hook，不动其他逻辑
-            final ClassLoader remoteClassLoader = lpparam.classLoader;
+            Log.i(TAG, "load success: " + processName);
+        }
+        if (restored != null) {
+            attachHost(restored, restored);
+            if (running != null) serviceReady(running, true, next);
+        }
+    }
+
+    private void attachHost(Application app, Context base) {
+        if (hostApplication != null || Lifetime.isRetired() || !ClassUtil.PACKAGE_NAME.equals(base.getPackageName())) return;
+        hostApplication = app;
+        context = base;
+        if (!ClassUtil.PACKAGE_NAME.equals(processName)) {
+            String attachMsg = "小程序子进程attach[" + processName + "]";
             try {
-                XposedBridge.log("[Sesame] mini process inject proc=" + processName);
-            } catch (Throwable ignored) {
-            }
-            try {
-                XposedHelpers.findAndHookMethod(Application.class, "attach", Context.class, new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
-                        String attachMsg = "小程序子进程attach[" + processName + "]";
-                        try {
-                            context = (Context) param.args[0];
-                            classLoader = remoteClassLoader;
-                            Log.debug(attachMsg);
-                            XposedBridge.log("[Sesame] " + attachMsg);
-                            // 跳过无业务流量的后台辅助进程（避免多余线程和日志噪音）
-                            if (processName == null || !(processName.endsWith(":gpu_process")
-                                    || processName.endsWith(":widgetProvider")
-                                    || processName.endsWith(":push"))) {
-                                // 注册子进程小游戏页面追踪与关闭广播，供自动退出小游戏使用
-                                if (param.thisObject instanceof Application) {
-                                    installMiniGameCloseSupport((Application) param.thisObject, processName);
-                                }
-                                // 立即尝试安装一次，开关未就绪时后台持续低频轮询等待热生效
-                                scheduleMiniHookInstall();
-                            }
-                            // 子进程同样可能弹出验证弹窗，按开关安装拼图 Hook。
-                            if (FeatureFlagStore.isSlideCaptchaEnabled()) {
-                                PuzzleCaptchaHook.install(remoteClassLoader);
-                                Log.i(TAG, "子进程拼图 Hook 已安装: " + processName);
-                            }
-                        } catch (Throwable t) {
-                            try {
-                                Log.debug(attachMsg + "失败: " + t.getMessage());
-                                Log.error(attachMsg + "失败: " + t.getMessage());
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    }
-                });
+                Log.debug(attachMsg);
+                Callbacks.log("[Sesame] " + attachMsg);
+                // 跳过无业务流量的后台辅助进程（避免多余线程和日志噪音）
+                if (processName == null || !(processName.endsWith(":gpu_process")
+                        || processName.endsWith(":widgetProvider")
+                        || processName.endsWith(":push"))) {
+                    // 注册子进程小游戏页面追踪与关闭广播，供自动退出小游戏使用
+                    installMiniGameCloseSupport(app, processName);
+                    // 立即尝试安装一次，开关未就绪时后台持续低频轮询等待热生效
+                    scheduleMiniHookInstall();
+                }
+                // 子进程同样可能弹出验证弹窗，按开关安装拼图 Hook。
+                if (FeatureFlagStore.isSlideCaptchaEnabled()) {
+                    PuzzleCaptchaHook.install(classLoader);
+                    Log.i(TAG, "子进程拼图 Hook 已安装: " + processName);
+                }
             } catch (Throwable t) {
                 try {
-                    Log.debug("小程序抓包attach hook安装失败[" + processName + "]: " + t.getMessage());
-                    Log.error("小程序抓包attach hook安装失败[" + processName + "]: " + t.getMessage());
+                    Log.debug(attachMsg + "失败: " + t.getMessage());
+                    Log.error(attachMsg + "失败: " + t.getMessage());
                 } catch (Throwable ignored) {
                 }
             }
+            return;
+        }
+        // 主进程启动即注册状态广播接收器, 不再只依赖 RuntimePowerService.onCreate
+        // (服务未启动时状态探测没人回包, 模块状态会被误显示为"已关闭")
+        try {
+            registerBroadcastReceiver(context);
+        } catch (Throwable t) {
+            Log.printStackTrace(TAG, t);
+        }
+        try {
+            alipayVersion = new AlipayVersion(context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName);
+        } catch (Exception e) {
+            Log.printStackTrace(TAG, e);
+        }
+        // 各初始化独立try-catch, 互不影响, 避免一个失败导致AuthCodeHelper未初始化
+        try {
+            AlipayMiniMarkHelper.init(classLoader);
+        } catch (Throwable t) {
+            Log.printStackTrace(t);
+        }
+        try {
+            AuthCodeHelper.init(classLoader);
+            // 反射调用授权服务可能较慢，放到后台线程，避免阻塞宿主启动/登录
+            runInBackground("Sesame-AuthCode",
+                    () -> AuthCodeHelper.getAuthCode("2021005114632037"));
+        } catch (Throwable t) {
+            Log.printStackTrace(t);
+        }
+        // Hook 安装（含账号包 dex 扫描）同样移到后台，避免拖慢登录页首帧
+        scheduleFeatureHooks();
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private void serviceReady(Service appService, boolean restored, long next) {
+        if (Lifetime.isRetired() || service == appService) return;
+        context = appService.getApplicationContext();
+        service = appService;
+        registerBroadcastReceiver(context);
+        mainHandler = new Handler(Looper.getMainLooper());
+        checkHostPackage(context);
+        mainTask = BaseTask.newInstance("MAIN_TASK", new Runnable() {
+
+            private volatile long lastExecTime = 0;
+
+            @Override
+            public void run() {
+                if (!init || Lifetime.isRetired()) {
+                    return;
+                }
+                // 自动切号：切号中/轮次等待中不再启动新一轮任务
+                if (AccountSwitchController.isPaused()) {
+                    Log.record("自动切号中，暂停任务执行");
+                    return;
+                }
+                Log.record("应用版本：" + alipayVersion.getVersionString());
+                Log.record("模块版本：" + modelVersion + "（交流更新QQ群：694474777）");
+                Log.record("开始执行");
+                // 每轮信息日志空行分隔(扩展功能按钮的森林日志输出保持不变)
+                Log.infoNewLine();
+                try {
+                    int checkInterval = BaseModel.getCheckInterval().getValue();
+                    if (lastExecTime + 2000 > System.currentTimeMillis()) {
+                        Log.record("执行间隔较短，跳过执行");
+                        execDelayedHandler(checkInterval);
+                        return;
+                    }
+                    updateDay();
+                    String targetUid = getUserId();
+                    String currentUid = UserIdMap.getCurrentUid();
+                    if (targetUid == null || currentUid == null) {
+                        Log.record("用户为空，放弃执行");
+                        reLogin();
+                        return;
+                    }
+                    if (!targetUid.equals(currentUid)) {
+                        Log.record("开始切换用户");
+                        Toast.show("开始切换用户");
+                        reLogin();
+                        return;
+                    }
+                    // 自动统计被浇水与浇水情况(必须在账号一致性校验之后: 多账号切换时UserIdMap好友表已确认是当前账号的,getShowName才能正确转昵称)
+                    try {
+                        Status.getWateredFriendToday(true);
+                        Status.getWateringFriendToday(true);
+                    } catch (Throwable t) {
+                        Log.error(TAG, "自动统计浇水情况失败:");
+                        Log.printStackTrace(TAG, t);
+                    }
+                    lastExecTime = System.currentTimeMillis();
+                    try {
+                        FutureTask<Boolean> checkTask = new FutureTask<>(AntMemberRpcCall::check);
+                        runInBackground("Sesame-Check", checkTask);
+                        if (!checkTask.get(10, TimeUnit.SECONDS)) {
+                            long waitTime = 10000 - System.currentTimeMillis() + lastExecTime;
+                            if (waitTime > 0) {
+                                Thread.sleep(waitTime);
+                            }
+                            Log.record("执行失败：检查超时");
+                            Log.error("执行失败：检查超时");
+                            reLogin();
+                            return;
+                        }
+                        reLoginCount.set(0);
+                    } catch (InterruptedException | ExecutionException |
+                             TimeoutException e) {
+                        Log.record("执行失败：检查中断");
+                        Log.error("执行失败：检查中断");
+                        reLogin();
+                        return;
+                    } catch (Exception e) {
+                        Log.record("执行失败：检查异常");
+                        Log.error("执行失败：检查异常");
+                        reLogin();
+                        Log.printStackTrace(TAG, e);
+                        return;
+                    }
+                    TaskCommon.update();
+                    ModelTask.startAllTask(false);
+                    AccountSwitchController.onTasksStarted();
+                    lastExecTime = System.currentTimeMillis();
+
+                    try {
+                        List<String> execAtTimeList = BaseModel.getExecAtTimeList().getValue();
+                        if (execAtTimeList != null) {
+                            Calendar lastExecTimeCalendar = TimeUtil.getCalendarByTimeMillis(lastExecTime);
+                            Calendar nextExecTimeCalendar = TimeUtil.getCalendarByTimeMillis(lastExecTime + checkInterval);
+                            for (String execAtTime : execAtTimeList) {
+                                Calendar execAtTimeCalendar = TimeUtil.getTodayCalendarByTimeStr(execAtTime);
+                                if (execAtTimeCalendar != null && lastExecTimeCalendar.compareTo(execAtTimeCalendar) < 0 && nextExecTimeCalendar.compareTo(execAtTimeCalendar) > 0) {
+                                    Log.record("设置定时执行:" + execAtTime);
+                                    execDelayedHandler(execAtTimeCalendar.getTimeInMillis() - lastExecTime);
+                                    FileUtil.clearLog();
+                                    return;
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        Log.error(TAG, "execAtTime err:");
+                        Log.printStackTrace(TAG, e);
+                    }
+
+                    execDelayedHandler(checkInterval);
+                    FileUtil.clearLog();
+                } catch (Exception e) {
+                    Log.record("执行异常:");
+                    Log.error("执行异常:");
+                    Log.printStackTrace(e);
+                }
+            }
+        });
+        dayCalendar = Calendar.getInstance();
+        Statistics.load();
+        FriendWatch.load();
+        init = initHandler(true, !restored);
+        if (init && restored && !AccountSwitchController.isPaused()) {
+            // 不重放安装前的任务。保留原定时间，若当时没有下一轮则按配置排程。
+            long delay = next > 0 ? next - System.currentTimeMillis() : BaseModel.getCheckInterval().getValue();
+            execDelayedHandler(Math.max(delay, 1000L));
         }
     }
 
     private void hookAlipayAlertDialog(ClassLoader classLoader) {
         try {
             // 目标：Hook支付宝验证码/提示类对话框（CaptchaDialog）
-            Class<?> alertDialogClass = XposedHelpers.findClass("com.alipay.rdssecuritysdk.v3.captcha.view.CaptchaDialog", classLoader);
-            XposedHelpers.findAndHookMethod(alertDialogClass, "show", new XC_MethodHook() {
+            Class<?> alertDialogClass = Members.findClass("com.alipay.rdssecuritysdk.v3.captcha.view.CaptchaDialog", classLoader);
+            Callbacks.findAndHookMethod(alertDialogClass, "show", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
 
@@ -882,7 +880,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
      */
     @SuppressLint("WakelockTimeout")
     private synchronized Boolean initHandler(Boolean force, Boolean startMain) {
-        if (service == null) {
+        if (Lifetime.isRetired() || service == null) {
             return false;
         }
 
@@ -961,7 +959,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                 setWakenAtTimeAlarm();
                 if (BaseModel.getNewRpc().getValue() && BaseModel.getDebugMode().getValue()) {
                     try {
-                        rpcRequestUnhook = XposedHelpers.findAndHookMethod("com.alibaba.ariver.commonability.network.rpc.RpcBridgeExtension", classLoader, "rpc", String.class, boolean.class, boolean.class, String.class, classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), String.class, classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), boolean.class, boolean.class, int.class, boolean.class, String.class, classLoader.loadClass("com.alibaba.ariver.app.api.App"), classLoader.loadClass("com.alibaba.ariver.app.api.Page"), classLoader.loadClass("com.alibaba.ariver.engine.api.bridge.model.ApiContext"), classLoader.loadClass("com.alibaba.ariver.engine.api.bridge.extension" + ".BridgeCallback"), new XC_MethodHook() {
+                        rpcRequestUnhook = Callbacks.findAndHookMethod("com.alibaba.ariver.commonability.network.rpc.RpcBridgeExtension", classLoader, "rpc", String.class, boolean.class, boolean.class, String.class, classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), String.class, classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), boolean.class, boolean.class, int.class, boolean.class, String.class, classLoader.loadClass("com.alibaba.ariver.app.api.App"), classLoader.loadClass("com.alibaba.ariver.app.api.Page"), classLoader.loadClass("com.alibaba.ariver.engine.api.bridge.model.ApiContext"), classLoader.loadClass("com.alibaba.ariver.engine.api.bridge.extension" + ".BridgeCallback"), new Interceptor() {
 
                             @SuppressLint("WakelockTimeout")
                             @Override
@@ -994,7 +992,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                         Log.printStackTrace(TAG, t);
                     }
                     try {
-                        rpcResponseUnhook = XposedHelpers.findAndHookMethod("com.alibaba.ariver.engine.common.bridge.internal.DefaultBridgeCallback", classLoader, "sendJSONResponse", classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), new XC_MethodHook() {
+                        rpcResponseUnhook = Callbacks.findAndHookMethod("com.alibaba.ariver.engine.common.bridge.internal.DefaultBridgeCallback", classLoader, "sendJSONResponse", classLoader.loadClass(ClassUtil.JSON_OBJECT_NAME), new Interceptor() {
 
                             @SuppressLint("WakelockTimeout")
                             @Override
@@ -1030,6 +1028,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             }
             offline = false;
             if (startMain) {
+                init = true;
                 AccountSwitchController.onAccountRunStarted(getUserId());
                 execHandler();
             }
@@ -1088,14 +1087,16 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
     }
 
     private static void execHandler() {
-        mainTask.startTask(false);
+        if (!Lifetime.isRetired() && mainTask != null) mainTask.startTask(false);
     }
 
     private static void execDelayedHandler(long delayMillis) {
         if (delayedExecRunnable != null) {
             mainHandler.removeCallbacks(delayedExecRunnable);
         }
-        delayedExecRunnable = () -> mainTask.startTask(false);
+        if (Lifetime.isRetired()) return;
+        nextExecution = System.currentTimeMillis() + delayMillis;
+        delayedExecRunnable = ApplicationHook::execHandler;
         mainHandler.postDelayed(delayedExecRunnable, delayMillis);
         try {
             NotificationUtil.updateNextExecText(System.currentTimeMillis() + delayMillis);
@@ -1109,7 +1110,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             mainHandler.removeCallbacks(delayedExecRunnable);
             delayedExecRunnable = null;
         }
-        mainTask.stopTask();
+        if (mainTask != null) mainTask.stopTask();
         ModelTask.stopAllTask();
     }
 
@@ -1234,7 +1235,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             return;
         }
         try {
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            Application.ActivityLifecycleCallbacks listener = new Application.ActivityLifecycleCallbacks() {
                 private void track(Activity activity) {
                     if (activity == null) {
                         return;
@@ -1290,7 +1291,9 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                 public void onActivityDestroyed(Activity activity) {
                     untrack(activity);
                 }
-            });
+            };
+            app.registerActivityLifecycleCallbacks(listener);
+            Lifetime.onClose(() -> app.unregisterActivityLifecycleCallbacks(listener));
 
             BroadcastReceiver closeReceiver = new BroadcastReceiver() {
                 @Override
@@ -1327,6 +1330,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             } else {
                 app.registerReceiver(closeReceiver, filter);
             }
+            Lifetime.onClose(() -> app.unregisterReceiver(closeReceiver));
         } catch (Throwable t) {
             miniGameCloseRegistered.set(false);
             Log.error(TAG, "注册子进程小游戏关闭监听失败[" + procName + "]: " + t.getMessage());
@@ -1348,7 +1352,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                         try {
                             Object mac = getMicroApplicationContext();
                             if (mac != null) {
-                                XposedHelpers.callMethod(mac, "finishApp", "", appId, null);
+                                Members.callMethod(mac, "finishApp", "", appId, null);
                             }
                         } catch (Throwable ignored) {
                         }
@@ -1455,14 +1459,14 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
 
     public static Object getMicroApplicationContext() {
         if (microApplicationContextObject == null) {
-            return microApplicationContextObject = XposedHelpers.callMethod(XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.alipay.mobile.framework.AlipayApplication", classLoader), "getInstance"), "getMicroApplicationContext");
+            return microApplicationContextObject = Members.callMethod(Members.callStaticMethod(Members.findClass("com.alipay.mobile.framework.AlipayApplication", classLoader), "getInstance"), "getMicroApplicationContext");
         }
         return microApplicationContextObject;
     }
 
     public static Object getServiceObject(String service) {
         try {
-            return XposedHelpers.callMethod(getMicroApplicationContext(), "findServiceByInterface", service);
+            return Members.callMethod(getMicroApplicationContext(), "findServiceByInterface", service);
         } catch (Throwable th) {
             Log.error(TAG, "getServiceObject err");
             Log.printStackTrace(TAG, th);
@@ -1472,7 +1476,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
 
     public static Object getUserObject() {
         try {
-            return XposedHelpers.callMethod(getServiceObject(XposedHelpers.findClass("com.alipay.mobile.personalbase.service.SocialSdkContactService", classLoader).getName()), "getMyAccountInfoModelByLocal");
+            return Members.callMethod(getServiceObject(Members.findClass("com.alipay.mobile.personalbase.service.SocialSdkContactService", classLoader).getName()), "getMyAccountInfoModelByLocal");
         } catch (Throwable th) {
             Log.error(TAG, "getUserObject err");
             Log.printStackTrace(TAG, th);
@@ -1484,7 +1488,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
         try {
             Object userObject = getUserObject();
             if (userObject != null) {
-                return (String) XposedHelpers.getObjectField(userObject, "userId");
+                return (String) Members.getObjectField(userObject, "userId");
             }
         } catch (Throwable th) {
             Log.error(TAG, "getUserId err");
@@ -1512,6 +1516,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
     private class AlipayBroadcastReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (Lifetime.isRetired()) return;
             String action = intent.getAction();
             Log.i("sesame broadcast action:" + action + " intent:" + intent);
             if (action != null) {
@@ -1520,26 +1525,26 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                         String userId = intent.getStringExtra("userId");
                         if (StringUtil.isEmpty(userId) || Objects.equals(UserIdMap.getCurrentUid(), userId)) {
                             BroadcastReceiver.PendingResult r = goAsync();
-                            new Thread(() -> {
+                            runInBackground("Sesame-Restart", () -> {
                                 try {
                                     initHandler(true);
                                 } catch (Throwable th) {
                                     Log.printStackTrace(TAG, th);
                                 }
                                 r.finish();
-                            }, "Sesame-Restart").start();
+                            });
                         }
                         break;
                     case "com.eg.android.AlipayGphone.sesame.execute":
                         BroadcastReceiver.PendingResult r2 = goAsync();
-                        new Thread(() -> {
+                        runInBackground("Sesame-Execute", () -> {
                             try {
                                 initHandler(false);
                             } catch (Throwable th) {
                                 Log.printStackTrace(TAG, th);
                             }
                             r2.finish();
-                        }, "Sesame-Execute").start();
+                        });
                         break;
                     case "com.eg.android.AlipayGphone.sesame.reLogin":
                         reLogin();
@@ -1572,7 +1577,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                         String deleteUserId = intent.getStringExtra("userId");
                         String deleteAccount = intent.getStringExtra("account");
                         String deleteName = intent.getStringExtra("name");
-                        new Thread(() -> {
+                        runInBackground("Sesame-DeleteFriend", () -> {
                             boolean success = false;
                             String message = "";
                             try {
@@ -1600,13 +1605,13 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                                 Log.printStackTrace(TAG, th);
                             }
                             r4.finish();
-                        }, "Sesame-DeleteFriend").start();
+                        });
                         break;
                     }
                     case "com.eg.android.AlipayGphone.sesame.energyDynamic": {
                         // 设置页手动同步: 拉取森林能量动态写入支付宝日志, 完成后回包
                         BroadcastReceiver.PendingResult r3 = goAsync();
-                        new Thread(() -> {
+                        runInBackground("Sesame-EnergyDynamic", () -> {
                             boolean success = false;
                             int lines = 0;
                             String message = "";
@@ -1639,7 +1644,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                                 Log.printStackTrace(TAG, th);
                             }
                             r3.finish();
-                        }, "Sesame-EnergyDynamic").start();
+                        });
                         break;
                     }
                 }
@@ -1652,7 +1657,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
         try {
             if (broadcastReceiverRegistered && broadcastReceiver != null) {
                 try {
-                    context.unregisterReceiver(broadcastReceiver);
+                    receiverOwner.unregisterReceiver(broadcastReceiver);
                     broadcastReceiverRegistered = false;
                     Log.i(TAG, "hook unregisterBroadcastReceiver successfully");
                 } catch (Throwable t) {
@@ -1677,6 +1682,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             } else {
                 context.registerReceiver(broadcastReceiver, intentFilter);
             }
+            receiverOwner = context;
             broadcastReceiverRegistered = true;
             Log.i(TAG, "hook registerBroadcastReceiver successfully");
         } catch (Throwable th) {
@@ -1709,9 +1715,14 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
     }
 
     private static void runInBackground(String name, Runnable task) {
-        Thread thread = new Thread(task, name);
-        thread.setDaemon(true);
-        thread.start();
+        Lifetime.start(name, () -> {
+            if (!Lifetime.enter()) return;
+            try {
+                task.run();
+            } finally {
+                Lifetime.leave();
+            }
+        });
     }
 
     /**
@@ -1840,7 +1851,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             return;
         }
         miniHookInstallScheduled = true;
-        Thread t = new Thread(new Runnable() {
+        Lifetime.start("sesame-mini-hook", new Runnable() {
             @Override
             public void run() {
                 // 先立即尝试一次：开关已就绪时马上装，避免错过用户进入小游戏的头几秒
@@ -1859,9 +1870,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
                     }
                 }
             }
-        }, "sesame-mini-hook");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     /** 尝试安装小程序网络记录 hook：开关未打开返回 false（继续轮询），安装完成返回 true */
@@ -1885,7 +1894,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             return;
         }
         try {
-            hookMiniNetworkClass(XposedHelpers.findClass(className, classLoader));
+            hookMiniNetworkClass(Members.findClass(className, classLoader));
         } catch (Throwable ignored) {
             // 类尚未加载，交给 loadClass 延迟监听
         }
@@ -2012,7 +2021,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
      * 调用方需已持有 deferredHookedClasses 中的去重标记。
      */
     private void installAsyncRequestHookOnClass(Class<?> clazz) {
-        XposedBridge.hookAllMethods(clazz, "processAsyncRequest", new XC_MethodHook() {
+        Callbacks.hookAllMethods(clazz, "processAsyncRequest", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 try {
@@ -2490,7 +2499,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
      * 同时 hook ClassLoader 和 BaseDexClassLoader（后者重写了 loadClass）。
      */
     private void installDeferredNetworkHook() {
-        XC_MethodHook loadClassHook = new XC_MethodHook() {
+        Interceptor loadClassHook = new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 try {
@@ -2505,12 +2514,12 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
             }
         };
         try {
-            XposedBridge.hookAllMethods(ClassLoader.class, "loadClass", loadClassHook);
+            Callbacks.hookAllMethods(ClassLoader.class, "loadClass", loadClassHook);
         } catch (Throwable ignored) {
         }
         try {
-            Class<?> baseDexClassLoader = XposedHelpers.findClass("dalvik.system.BaseDexClassLoader", null);
-            XposedBridge.hookAllMethods(baseDexClassLoader, "loadClass", loadClassHook);
+            Class<?> baseDexClassLoader = Members.findClass("dalvik.system.BaseDexClassLoader", null);
+            Callbacks.hookAllMethods(baseDexClassLoader, "loadClass", loadClassHook);
         } catch (Throwable ignored) {
         }
     }
@@ -2526,7 +2535,7 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
         }
         try {
             if (MINI_RESP_CLASS.equals(name)) {
-                int hooked = hookMethodInHierarchy(clazz, "onHandleResponse", new XC_MethodHook() {
+                int hooked = hookMethodInHierarchy(clazz, "onHandleResponse", new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam p) {
                         try {
@@ -2551,15 +2560,15 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
 
     /**
      * 沿继承链逐层 hook 同名方法并返回 hook 到的方法总数。
-     * XposedBridge.hookAllMethods 只覆盖目标类自身声明的方法，
+     * Callbacks.hookAllMethods 只覆盖目标类自身声明的方法，
      * onHandleResponse 可能定义在父类上，必须向上追溯。
      */
-    private int hookMethodInHierarchy(Class<?> clazz, String methodName, XC_MethodHook callback) {
+    private int hookMethodInHierarchy(Class<?> clazz, String methodName, Interceptor callback) {
         int count = 0;
         Class<?> current = clazz;
         while (current != null && current != Object.class) {
             try {
-                count += XposedBridge.hookAllMethods(current, methodName, callback).size();
+                count += Callbacks.hookAllMethods(current, methodName, callback).size();
             } catch (Throwable ignored) {
             }
             current = current.getSuperclass();

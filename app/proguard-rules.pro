@@ -15,3 +15,7 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# 框架按 java_init.list 中的名称实例化唯一入口。
+-keep class io.github.Dragon813.sesame.bridge.SesameEntry { *; }
+-dontwarn io.github.libxposed.annotation.**

@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import android.os.Bundle;
 
 import java.lang.reflect.Method;
@@ -7,7 +8,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.data.AccountSwitchConfig;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;
@@ -55,7 +55,7 @@ public final class AlipayAccountSwitchBridge {
     /** 当前登录账号 uid，读取失败返回 null。 */
     public static String currentUid() {
         try {
-            Object userInfo = XposedHelpers.callMethod(service("AuthService"), "getUserInfo");
+            Object userInfo = Members.callMethod(service("AuthService"), "getUserInfo");
             if (userInfo != null) {
                 String uid = readString(userInfo, "getUserId");
                 if (!StringUtil.isEmpty(uid)) {
@@ -75,7 +75,7 @@ public final class AlipayAccountSwitchBridge {
     public static List<?> rawAccounts() {
         try {
             Object accountService = service("AccountService");
-            Object raw = XposedHelpers.callMethod(accountService, "getLoginedAlipayUser");
+            Object raw = Members.callMethod(accountService, "getLoginedAlipayUser");
             if (raw instanceof List && !((List<?>) raw).isEmpty()) {
                 return new ArrayList<>((List<?>) raw);
             }
@@ -89,7 +89,7 @@ public final class AlipayAccountSwitchBridge {
     public static List<HostAccount> accounts() throws Throwable {
         LinkedHashMap<String, HostAccount> result = new LinkedHashMap<>();
         Object accountService = service("AccountService");
-        Object raw = XposedHelpers.callMethod(accountService, "getLoginedAlipayUser");
+        Object raw = Members.callMethod(accountService, "getLoginedAlipayUser");
         if (raw instanceof List) {
             for (Object item : (List<?>) raw) {
                 if (item == null) {
@@ -117,7 +117,7 @@ public final class AlipayAccountSwitchBridge {
             String uid = currentUid();
             if (isValidUid(uid) && !result.containsKey(uid)) {
                 String loginId = readString(
-                        XposedHelpers.callMethod(service("AuthService"), "getUserInfo"),
+                        Members.callMethod(service("AuthService"), "getUserInfo"),
                         "getLogonId");
                 result.put(uid, new HostAccount(uid, loginId, buildLabel(null, loginId)));
             }
@@ -175,7 +175,7 @@ public final class AlipayAccountSwitchBridge {
             return status == STATUS_SUCCESS;
         }
         try {
-            Object loginFlag = XposedHelpers.callMethod(result, "getLoginFlag");
+            Object loginFlag = Members.callMethod(result, "getLoginFlag");
             if (loginFlag != null) {
                 return Boolean.TRUE.equals(loginFlag);
             }
@@ -183,7 +183,7 @@ public final class AlipayAccountSwitchBridge {
             // 继续尝试字段
         }
         try {
-            Object loginFlag = XposedHelpers.getObjectField(result, "loginFlag");
+            Object loginFlag = Members.getObjectField(result, "loginFlag");
             if (loginFlag != null) {
                 return Boolean.TRUE.equals(loginFlag);
             }
@@ -196,7 +196,7 @@ public final class AlipayAccountSwitchBridge {
     /** 读取返回对象里的结果状态码，取不到返回 null。 */
     private static Integer readStatus(Object result) {
         try {
-            Object status = XposedHelpers.callMethod(result, "getResultStatus");
+            Object status = Members.callMethod(result, "getResultStatus");
             if (status instanceof Number) {
                 return ((Number) status).intValue();
             }
@@ -204,7 +204,7 @@ public final class AlipayAccountSwitchBridge {
             // 尝试字段
         }
         try {
-            Object status = XposedHelpers.getObjectField(result, "resultStatus");
+            Object status = Members.getObjectField(result, "resultStatus");
             if (status instanceof Number) {
                 return ((Number) status).intValue();
             }
@@ -232,7 +232,7 @@ public final class AlipayAccountSwitchBridge {
 
     private static void appendValue(StringBuilder sb, Object target, String methodName) {
         try {
-            Object value = XposedHelpers.callMethod(target, methodName);
+            Object value = Members.callMethod(target, methodName);
             if (value != null) {
                 sb.append(' ').append(methodName.replace("get", "")).append('=').append(value);
             }
@@ -281,7 +281,7 @@ public final class AlipayAccountSwitchBridge {
         if (context == null) {
             throw new IllegalStateException("micro application context is null");
         }
-        Object service = XposedHelpers.callMethod(
+        Object service = Members.callMethod(
                 context, "findServiceByInterface", SERVICE_PREFIX + name);
         if (service == null) {
             throw new IllegalStateException("service not found: " + name);
@@ -294,7 +294,7 @@ public final class AlipayAccountSwitchBridge {
             return null;
         }
         try {
-            Object value = XposedHelpers.callMethod(target, methodName);
+            Object value = Members.callMethod(target, methodName);
             return value == null ? null : String.valueOf(value);
         } catch (Throwable ignored) {
             return null;

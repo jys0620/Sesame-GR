@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.util.FileUtil;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;
@@ -81,7 +82,7 @@ public final class DdAccountSwitchConfig {
         if (fileWatcher != null) {
             return;
         }
-        Thread watcher = new Thread(() -> {
+        fileWatcher = Lifetime.start("DdAccountSwitchConfig-FileWatcher", () -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     Thread.sleep(FILE_POLL_INTERVAL_MILLIS);
@@ -94,10 +95,7 @@ public final class DdAccountSwitchConfig {
                 } catch (Throwable ignored) {
                 }
             }
-        }, "DdAccountSwitchConfig-FileWatcher");
-        watcher.setDaemon(true);
-        fileWatcher = watcher;
-        watcher.start();
+        });
     }
 
     private static void refreshFromDiskIfChanged() {

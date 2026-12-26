@@ -1,5 +1,9 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import android.app.Activity;
 import android.app.Application;
 import android.app.Dialog;
@@ -26,8 +30,6 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.FeatureFlagStore;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -105,6 +107,10 @@ public final class PuzzleCaptchaHook {
     private static final String KEY_TIPS = "verify_tips";
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    static {
+        Lifetime.onClose(() -> MAIN_HANDLER.removeCallbacksAndMessages(null));
+    }
 
     private static volatile String sVerifyTips;
     private static volatile boolean sTipsLoaded;
@@ -226,7 +232,7 @@ public final class PuzzleCaptchaHook {
             Log.error(TAG, "未找到 show 方法，跳过: " + clazz.getName());
             return;
         }
-        XpCompatEngine.hookMethod(show, new XC_MethodHook() {
+        XpCompatEngine.hookMethod(show, new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -331,7 +337,7 @@ public final class PuzzleCaptchaHook {
      */
     private static void hookActivityDiagnostics() {
         try {
-            XposedHelpers.findAndHookMethod(android.app.Activity.class, "onResume", new XC_MethodHook() {
+            Callbacks.findAndHookMethod(android.app.Activity.class, "onResume", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -411,7 +417,7 @@ public final class PuzzleCaptchaHook {
             if (clazz == null) {
                 continue;
             }
-            XC_MethodHook hook = new XC_MethodHook() {
+            Interceptor hook = new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled() || param.args.length == 0) {
@@ -421,8 +427,8 @@ public final class PuzzleCaptchaHook {
                 }
             };
             try {
-                XposedHelpers.findAndHookMethod(clazz, "loadUrl", String.class, hook);
-                XposedHelpers.findAndHookMethod(clazz, "loadUrl", String.class, Map.class, hook);
+                Callbacks.findAndHookMethod(clazz, "loadUrl", String.class, hook);
+                Callbacks.findAndHookMethod(clazz, "loadUrl", String.class, Map.class, hook);
                 Log.i(TAG, "WebView.loadUrl Hook 已挂载: " + className);
             } catch (Throwable t) {
                 Log.printStackTrace(TAG + "#挂载 WebView.loadUrl 失败: " + className, t);
@@ -462,7 +468,7 @@ public final class PuzzleCaptchaHook {
      */
     private static void hookDialogShowFallback() {
         try {
-            XC_MethodHook hook = new XC_MethodHook() {
+            Interceptor hook = new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -483,8 +489,8 @@ public final class PuzzleCaptchaHook {
                 }
             };
             // show() 被子类重写且不回调 super 时不会触发；onStart 由所有弹窗显示时统一调用。
-            XposedHelpers.findAndHookMethod(Dialog.class, "show", hook);
-            XposedHelpers.findAndHookMethod(Dialog.class, "onStart", hook);
+            Callbacks.findAndHookMethod(Dialog.class, "show", hook);
+            Callbacks.findAndHookMethod(Dialog.class, "onStart", hook);
             Log.i(TAG, "兜底 Dialog.show/onStart Hook 已挂载");
         } catch (Throwable t) {
             Log.printStackTrace(TAG + "#挂载兜底 Dialog Hook 失败", t);
@@ -511,7 +517,7 @@ public final class PuzzleCaptchaHook {
                         || !"ValidateResult".equals(parameters[0].getSimpleName())) {
                     continue;
                 }
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -542,7 +548,7 @@ public final class PuzzleCaptchaHook {
                 if (!"c".equals(method.getName()) || method.getParameterTypes().length != 6) {
                     continue;
                 }
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -567,7 +573,7 @@ public final class PuzzleCaptchaHook {
             if (!"k".equals(method.getName()) || method.getParameterTypes().length != 0) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -676,7 +682,7 @@ public final class PuzzleCaptchaHook {
                     || !Map.class.isAssignableFrom(parameters[1])) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -721,7 +727,7 @@ public final class PuzzleCaptchaHook {
             Class<?>[] parameters = method.getParameterTypes();
             if ("isNeedUseH5Captcha".equals(method.getName()) && parameters.length == 1
                     && Map.class.isAssignableFrom(parameters[0])) {
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -732,7 +738,7 @@ public final class PuzzleCaptchaHook {
                 });
                 h5++;
             } else if ("waitPageResult".equals(method.getName()) && parameters.length == 0) {
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -761,7 +767,7 @@ public final class PuzzleCaptchaHook {
                     || !Map.class.isAssignableFrom(parameters[0])) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -792,7 +798,7 @@ public final class PuzzleCaptchaHook {
                     || method.getParameterTypes().length != 7) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()) {
@@ -820,7 +826,7 @@ public final class PuzzleCaptchaHook {
                     || !Map.class.isAssignableFrom(parameters[0])) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isSlideCaptchaEnabled()
@@ -1779,7 +1785,7 @@ public final class PuzzleCaptchaHook {
             return;
         }
         try {
-            XposedHelpers.callMethod(manager, "notifyPageResult", success);
+            Members.callMethod(manager, "notifyPageResult", success);
             if (success) {
                 invokeIfExists(manager, "unLockIsCaptchaPageOn");
             }
@@ -1795,7 +1801,7 @@ public final class PuzzleCaptchaHook {
                 continue;
             }
             try {
-                Object instance = XposedHelpers.callStaticMethod(clazz, "getInstance");
+                Object instance = Members.callStaticMethod(clazz, "getInstance");
                 if (instance != null) {
                     return instance;
                 }
@@ -1882,8 +1888,7 @@ public final class PuzzleCaptchaHook {
         if (!(context instanceof Application)) {
             return;
         }
-        ((Application) context).registerActivityLifecycleCallbacks(
-                new Application.ActivityLifecycleCallbacks() {
+        Application.ActivityLifecycleCallbacks listener = new Application.ActivityLifecycleCallbacks() {
                     @Override
                     public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
                     }
@@ -1914,7 +1919,10 @@ public final class PuzzleCaptchaHook {
                     public void onActivityDestroyed(Activity activity) {
                         clearIfCurrent(activity);
                     }
-                });
+                };
+        Application app = (Application) context;
+        app.registerActivityLifecycleCallbacks(listener);
+        Lifetime.onClose(() -> app.unregisterActivityLifecycleCallbacks(listener));
         sLifecycleRegistered = true;
     }
 
@@ -1932,7 +1940,7 @@ public final class PuzzleCaptchaHook {
             if (target instanceof Dialog) {
                 ((Dialog) target).dismiss();
             } else {
-                XposedHelpers.callMethod(target, "dismiss");
+                Members.callMethod(target, "dismiss");
             }
         } catch (Throwable ignored) {
             // 没有 dismiss 时忽略。
@@ -1944,7 +1952,7 @@ public final class PuzzleCaptchaHook {
             return;
         }
         try {
-            XposedHelpers.callMethod(target, methodName);
+            Members.callMethod(target, methodName);
         } catch (Throwable ignored) {
             // 方法不存在或签名不符时保留原状态。
         }
@@ -1952,7 +1960,7 @@ public final class PuzzleCaptchaHook {
 
     private static void invokeWithMap(Object target, String methodName, Map<?, ?> map) {
         try {
-            XposedHelpers.callMethod(target, methodName, map);
+            Members.callMethod(target, methodName, map);
         } catch (Throwable t) {
             Log.printStackTrace(TAG + "#调用 " + methodName + "(Map) 失败", t);
         }
@@ -1960,7 +1968,7 @@ public final class PuzzleCaptchaHook {
 
     private static void invokeWithObject(Object target, String methodName, Object argument) {
         try {
-            XposedHelpers.callMethod(target, methodName, argument);
+            Members.callMethod(target, methodName, argument);
         } catch (Throwable t) {
             Log.printStackTrace(TAG + "#调用 " + methodName + "(Object) 失败", t);
         }
@@ -2114,7 +2122,7 @@ public final class PuzzleCaptchaHook {
             return null;
         }
         try {
-            return XposedHelpers.findClass(className, classLoader);
+            return Members.findClass(className, classLoader);
         } catch (Throwable ignored) {
             return null;
         }

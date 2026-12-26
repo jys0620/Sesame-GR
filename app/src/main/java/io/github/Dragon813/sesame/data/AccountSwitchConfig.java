@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.data;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -100,7 +101,7 @@ public final class AccountSwitchConfig {
         if (fileWatcher != null) {
             return;
         }
-        Thread watcher = new Thread(() -> {
+        fileWatcher = Lifetime.start("AccountSwitchConfig-FileWatcher", () -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     Thread.sleep(FILE_POLL_INTERVAL_MILLIS);
@@ -114,10 +115,7 @@ public final class AccountSwitchConfig {
                     // 单次刷新失败不影响后续轮询
                 }
             }
-        }, "AccountSwitchConfig-FileWatcher");
-        watcher.setDaemon(true);
-        fileWatcher = watcher;
-        watcher.start();
+        });
     }
 
     private static void refreshFromDiskIfChanged() {

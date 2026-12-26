@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 
 /**
@@ -110,7 +110,7 @@ public class DdHostAdapter {
 
     public Class<?> findClass(String name) {
         try {
-            return XposedHelpers.findClassIfExists(name, classLoader);
+            return Members.findClassIfExists(name, classLoader);
         } catch (Throwable t) {
             return null;
         }
@@ -380,7 +380,7 @@ public class DdHostAdapter {
         Class<?> conversationClass = findClass(CONVERSATION_CLASS);
         if (conversationClass != null) {
             try {
-                Object service = XposedHelpers.newInstance(conversationClass);
+                Object service = Members.newInstance(conversationClass);
                 Object result = invoke(service, "queryByCid", cid);
                 if (result != null) {
                     return result;
@@ -427,7 +427,7 @@ public class DdHostAdapter {
                 DdRuntime.log("群列表", "缺少 conversation.a");
                 return result;
             }
-            Object service = XposedHelpers.newInstance(conversationClass);
+            Object service = Members.newInstance(conversationClass);
             Object value = invoke(service, "queryGroupConversations", limit, 0L);
             if (value instanceof List) {
                 for (Object conversation : (List<?>) value) {
@@ -1408,8 +1408,8 @@ public class DdHostAdapter {
             if (api == null) {
                 return;
             }
-            Object companion = XposedHelpers.getStaticObjectField(api, "a");
-            Object service = XposedHelpers.callMethod(companion, "a");
+            Object companion = Members.getStaticObjectField(api, "a");
+            Object service = Members.callMethod(companion, "a");
             if (service == null) {
                 return;
             }
@@ -2113,7 +2113,7 @@ public class DdHostAdapter {
 
     private static void setFieldQuietly(Object target, String name, Object value) {
         try {
-            XposedHelpers.setObjectField(target, name, value);
+            Members.setObjectField(target, name, value);
         } catch (Throwable ignored) {
         }
     }
@@ -2592,9 +2592,9 @@ public class DdHostAdapter {
                 DdRuntime.log("提醒", "获取 MessageBuilder/MessageService 失败");
                 return false;
             }
-            Object param = XposedHelpers.newInstance(paramClass);
-            XposedHelpers.setObjectField(param, "text", finalText);
-            XposedHelpers.setObjectField(param, "atOpenIds", atMap);
+            Object param = Members.newInstance(paramClass);
+            Members.setObjectField(param, "text", finalText);
+            Members.setObjectField(param, "atOpenIds", atMap);
             Object message = invoke(builder, "buildTextMessage", param);
             if (message == null) {
                 Log.error("dd: buildTextMessage 未命中");
@@ -2604,7 +2604,7 @@ public class DdHostAdapter {
             invoke(builder, "appendAtOpenIdInfo", message, atMap);
             Object conversation = conversationByCid(cid);
             if (conversation != null) {
-                XposedHelpers.setObjectField(message, "mConversation", conversation);
+                Members.setObjectField(message, "mConversation", conversation);
             }
             List<Object> messages = new ArrayList<>();
             messages.add(message);
@@ -2802,7 +2802,7 @@ public class DdHostAdapter {
             if (convClass == null) {
                 return null;
             }
-            Object helper = XposedHelpers.newInstance(convClass);
+            Object helper = Members.newInstance(convClass);
             for (String method : new String[]{"l", "m", "queryByCid", "C"}) {
                 Object conversation = invoke(helper, method, cid);
                 if (conversation != null) {
@@ -2835,26 +2835,26 @@ public class DdHostAdapter {
                     || paramClass == null || callbackType == null) {
                 return false;
             }
-            Object builder = XposedHelpers.callStaticMethod(engineClass, "getIMService", builderType);
+            Object builder = Members.callStaticMethod(engineClass, "getIMService", builderType);
             if (builder == null) {
                 return false;
             }
-            Object param = XposedHelpers.newInstance(paramClass);
-            XposedHelpers.setObjectField(param, "text", text);
-            XposedHelpers.setObjectField(param, "atOpenIds",
+            Object param = Members.newInstance(paramClass);
+            Members.setObjectField(param, "text", text);
+            Members.setObjectField(param, "atOpenIds",
                     atMap == null ? new HashMap<Long, String>() : atMap);
             Object message;
             try {
-                message = XposedHelpers.callMethod(builder, "buildTextMessage", param);
+                message = Members.callMethod(builder, "buildTextMessage", param);
             } catch (Throwable t) {
-                message = XposedHelpers.callMethod(builder, "buildTextMessage", text);
+                message = Members.callMethod(builder, "buildTextMessage", text);
             }
             if (message == null) {
                 return false;
             }
             // 仅设置 MessageBuilderParam.atOpenIds 不足以让客户端识别可点击 @, 需要再追加 at 信息
             try {
-                XposedHelpers.callMethod(builder, "appendAtOpenIdInfo", message,
+                Members.callMethod(builder, "appendAtOpenIdInfo", message,
                         atMap == null ? new HashMap<Long, String>() : atMap);
             } catch (Throwable t) {
                 DdRuntime.log("发送", "appendAtOpenIdInfo 失败: " + t);
@@ -2882,7 +2882,7 @@ public class DdHostAdapter {
                         }
                         return null;
                     });
-            XposedHelpers.callMethod(message, "sendTo", conversation, callback);
+            Members.callMethod(message, "sendTo", conversation, callback);
             boolean completed = latch.await(10L, TimeUnit.SECONDS);
             if (!completed) {
                 DdRuntime.log("发送", "sendTo 超时未回调 cid=" + cid);
@@ -2915,10 +2915,10 @@ public class DdHostAdapter {
                 DdRuntime.log("群消息", "获取 MessageBuilder/MessageService 失败");
                 return false;
             }
-            Object param = XposedHelpers.newInstance(paramClass);
-            XposedHelpers.setObjectField(param, "text", text);
+            Object param = Members.newInstance(paramClass);
+            Members.setObjectField(param, "text", text);
             // 与钉钉手动发送的普通消息保持一致: atOpenIds 为空 Map 而不是 null
-            XposedHelpers.setObjectField(param, "atOpenIds", new LinkedHashMap<Long, String>());
+            Members.setObjectField(param, "atOpenIds", new LinkedHashMap<Long, String>());
             Object message = invoke(builder, "buildTextMessage", param);
             if (message == null) {
                 Log.error("dd: buildTextMessage 未命中");
@@ -2929,7 +2929,7 @@ public class DdHostAdapter {
             messages.add(message);
             Object conversation = conversationByCid(cid);
             if (conversation != null) {
-                XposedHelpers.setObjectField(message, "mConversation", conversation);
+                Members.setObjectField(message, "mConversation", conversation);
             }
             Method send = findMethod(service.getClass(), "sendMessages",
                     messages, cid, null, null, null);
@@ -3128,7 +3128,7 @@ public class DdHostAdapter {
             return item.toString();
         }
         try {
-            Object value = XposedHelpers.getObjectField(item, "emotionId");
+            Object value = Members.getObjectField(item, "emotionId");
             if (value == null) {
                 value = invokeAny(item, "emotionId", "getEmotionId");
             }
@@ -3290,7 +3290,7 @@ public class DdHostAdapter {
 
     private void setField(Object target, String name, Object value) {
         try {
-            XposedHelpers.setObjectField(target, name, value);
+            Members.setObjectField(target, name, value);
         } catch (Throwable ignored) {
         }
     }

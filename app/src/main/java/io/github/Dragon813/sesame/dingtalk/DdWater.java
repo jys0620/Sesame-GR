@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.util.FileUtil;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -100,8 +101,8 @@ public class DdWater {
             return;
         }
         writerStarted = true;
-        Thread thread = new Thread(() -> {
-            while (true) {
+        Lifetime.start("dd-water-log", () -> {
+            while (!Lifetime.isRetired()) {
                 String line;
                 try {
                     line = WRITE_QUEUE.take();
@@ -110,9 +111,7 @@ public class DdWater {
                 }
                 writeLine(line);
             }
-        }, "dd-water-log");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     private static void writeLine(String line) {

@@ -1,7 +1,7 @@
 package io.github.Dragon813.sesame.util.idMap;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import com.fasterxml.jackson.core.type.TypeReference;
-import de.robv.android.xposed.XposedHelpers;
 import lombok.Getter;
 
 import io.github.Dragon813.sesame.entity.UserEntity;
@@ -51,23 +51,23 @@ public class UserIdMap {
                 String selfId = ApplicationHook.getUserId();
                 Class<?> clsUserIndependentCache = loader.loadClass("com.alipay.mobile.socialcommonsdk.bizdata.UserIndependentCache");
                 Class<?> clsAliAccountDaoOp = loader.loadClass("com.alipay.mobile.socialcommonsdk.bizdata.contact.data.AliAccountDaoOp");
-                Object aliAccountDaoOp = XposedHelpers.callStaticMethod(clsUserIndependentCache, "getCacheObj", clsAliAccountDaoOp);
-                List<?> allFriends = (List<?>) XposedHelpers.callMethod(aliAccountDaoOp, "getAllFriends", new Object[0]);
+                Object aliAccountDaoOp = Members.callStaticMethod(clsUserIndependentCache, "getCacheObj", clsAliAccountDaoOp);
+                List<?> allFriends = (List<?>) Members.callMethod(aliAccountDaoOp, "getAllFriends", new Object[0]);
                 if (!allFriends.isEmpty()) {
                     // 拿到新数据后再清空, 避免查询期间好友表为空导致昵称回退为ID
                     UserIdMap.unload();
                     Class<?> friendClass = allFriends.get(0).getClass();
-                    Field userIdField = XposedHelpers.findField(friendClass, "userId");
-                    Field accountField = XposedHelpers.findField(friendClass, "account");
-                    Field nameField = XposedHelpers.findField(friendClass, "name");
-                    Field nickNameField = XposedHelpers.findField(friendClass, "nickName");
-                    Field remarkNameField = XposedHelpers.findField(friendClass, "remarkName");
-                    Field friendStatusField = XposedHelpers.findField(friendClass, "friendStatus");
-                    Field headImageUrlField = XposedHelpers.findField(friendClass, "headImageUrl");
-                    Field firstAlphaCharField = XposedHelpers.findField(friendClass, "firstAlphaChar");
-                    Field friendTimeField = XposedHelpers.findField(friendClass, "version");
-                    Field registerTimeField = XposedHelpers.findField(friendClass, "extVersion");
-                    Field isDeleteField = XposedHelpers.findField(friendClass, "isDelete");
+                    Field userIdField = Members.findField(friendClass, "userId");
+                    Field accountField = Members.findField(friendClass, "account");
+                    Field nameField = Members.findField(friendClass, "name");
+                    Field nickNameField = Members.findField(friendClass, "nickName");
+                    Field remarkNameField = Members.findField(friendClass, "remarkName");
+                    Field friendStatusField = Members.findField(friendClass, "friendStatus");
+                    Field headImageUrlField = Members.findField(friendClass, "headImageUrl");
+                    Field firstAlphaCharField = Members.findField(friendClass, "firstAlphaChar");
+                    Field friendTimeField = Members.findField(friendClass, "version");
+                    Field registerTimeField = Members.findField(friendClass, "extVersion");
+                    Field isDeleteField = Members.findField(friendClass, "isDelete");
                     UserEntity selfEntity = null;
                     for (Object userObject : allFriends) {
                         try {

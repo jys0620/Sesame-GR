@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.FileUtil;
 
 /**
@@ -64,7 +64,7 @@ public final class DdEmotionTiers {
                 || senderClass.equals(installedClass)) {
             return;
         }
-        Class<?> sender = XposedHelpers.findClassIfExists(senderClass, loader);
+        Class<?> sender = Members.findClassIfExists(senderClass, loader);
         if (sender == null) {
             // 启动时短名可能未命中, 等 DdVersionProfile 解析出真实发送类后再补挂
             DdRuntime.log(TAG, "未找到发送类 " + senderClass);
@@ -83,7 +83,7 @@ public final class DdEmotionTiers {
                 continue;
             }
             try {
-                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                Callbacks.hookMethod(method, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         try {

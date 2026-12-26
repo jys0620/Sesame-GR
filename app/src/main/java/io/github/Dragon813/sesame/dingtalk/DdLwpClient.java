@@ -11,8 +11,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 
 /**
@@ -39,6 +40,10 @@ public class DdLwpClient {
 
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
 
+    boolean hasPendingRequests() {
+        return !pending.isEmpty();
+    }
+
     private Object requestInstance;
 
     private boolean hooked;
@@ -55,8 +60,8 @@ public class DdLwpClient {
 
     private void hookPluginSuccess() {
         try {
-            XposedHelpers.findAndHookMethod(PLUGIN_CLASS, classLoader, "success",
-                    JSONObject.class, String.class, new XC_MethodHook() {
+            Callbacks.findAndHookMethod(PLUGIN_CLASS, classLoader, "success",
+                    JSONObject.class, String.class, new Interceptor() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {
                             try {
@@ -186,7 +191,7 @@ public class DdLwpClient {
             return requestInstance;
         }
         try {
-            Class<?> requestClass = XposedHelpers.findClassIfExists(REQUEST_CLASS, classLoader);
+            Class<?> requestClass = Members.findClassIfExists(REQUEST_CLASS, classLoader);
             if (requestClass == null) {
                 return null;
             }

@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -130,6 +131,7 @@ public final class AccountSwitchController {
 
     public static void configure(Host newHost) {
         synchronized (LOCK) {
+            if (Lifetime.isRetired()) return;
             host = newHost;
             if (processStartAt <= 0) {
                 processStartAt = System.currentTimeMillis();
@@ -217,7 +219,12 @@ public final class AccountSwitchController {
                 } finally {
                     syncRequested.set(false);
                 }
-                syncAccountsFromHost();
+                if (!Lifetime.enter()) return;
+                try {
+                    syncAccountsFromHost();
+                } finally {
+                    Lifetime.leave();
+                }
             });
         } catch (Throwable t) {
             syncRequested.set(false);
@@ -243,7 +250,29 @@ public final class AccountSwitchController {
         }
     }
 
+    static boolean canReload() {
+        return !switching && !paused && !syncRequested.get();
+    }
+
+    static void retire() {
+        synchronized (LOCK) {
+            host = null;
+            if (scheduler != null) scheduler.shutdownNow();
+            if (switchExecutor != null) switchExecutor.shutdownNow();
+            if (syncExecutor != null) syncExecutor.shutdownNow();
+        }
+    }
+
     private static void tick() {
+        if (!Lifetime.enter()) return;
+        try {
+            tickActive();
+        } finally {
+            Lifetime.leave();
+        }
+    }
+
+    private static void tickActive() {
         try {
             Host currentHost = host;
             if (currentHost == null) {

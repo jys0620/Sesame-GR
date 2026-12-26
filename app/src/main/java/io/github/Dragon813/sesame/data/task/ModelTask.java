@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.data.task;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import static io.github.Dragon813.sesame.model.normal.base.BaseModel.taskRpcRequest;
 
 import android.os.Build;
@@ -27,6 +28,10 @@ public abstract class ModelTask extends Model {
     private static final Map<ModelTask, Thread> MAIN_TASK_MAP = new ConcurrentHashMap<>();
 
     private static final ThreadPoolExecutor MAIN_THREAD_POOL = new ThreadPoolExecutor(getModelArray().length, Integer.MAX_VALUE, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());
+
+    static {
+        Lifetime.onClose(MAIN_THREAD_POOL::shutdownNow);
+    }
 
     private final Map<String, ChildModelTask> childTaskMap = new ConcurrentHashMap<>();
 
@@ -152,12 +157,14 @@ public abstract class ModelTask extends Model {
     }
 
     public synchronized Boolean startTask(Boolean force) {
+        if (Lifetime.isRetired()) return false;
         if (MAIN_TASK_MAP.containsKey(this)) {
             if (!force) {
                 return false;
             }
             stopTask();
-            if (MAIN_TASK_MAP.containsKey(this)) {
+            if (Lifetime.isRetired()) return false;
+        if (MAIN_TASK_MAP.containsKey(this)) {
                 // 上一个任务线程还没真正退出，不能重复启动同一个任务
                 return false;
             }
@@ -248,7 +255,7 @@ public abstract class ModelTask extends Model {
      * 已到点或正在运行的子任务计入。
      */
     public static boolean isAllTaskFinished() {
-        if (!MAIN_TASK_MAP.isEmpty()) {
+        if (MAIN_THREAD_POOL.getActiveCount() != 0 || !MAIN_TASK_MAP.isEmpty()) {
             return false;
         }
         long now = System.currentTimeMillis();

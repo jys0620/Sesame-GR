@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.util;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -86,11 +87,8 @@ public final class KeepAliveHelper {
             return;
         }
         started = true;
-        Thread thread = new Thread(
-                () -> loop(appContext, otherPackage, ownHeartbeat, otherHeartbeat, wakeTargets, source, sink),
-                "Sesame-KeepAlive");
-        thread.setDaemon(true);
-        thread.start();
+        Lifetime.start("Sesame-KeepAlive",
+                () -> loop(appContext, otherPackage, ownHeartbeat, otherHeartbeat, wakeTargets, source, sink));
     }
 
     /** 对方应用是否已安装（应用可见性受限时回退到启动入口判断）。 */

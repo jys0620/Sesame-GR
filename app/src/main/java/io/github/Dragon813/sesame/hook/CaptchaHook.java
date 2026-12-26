@@ -1,13 +1,14 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import android.app.Dialog;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.model.normal.base.BaseModel;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -49,7 +50,7 @@ public class CaptchaHook {
     /**
      * UI层Hook卸载器（用于动态控制）
      */
-    private static XC_MethodHook.Unhook uiHookUnhook;
+    private static Interceptor.Unhook uiHookUnhook;
     
     /**
      * 保存ClassLoader供后续使用
@@ -115,11 +116,11 @@ public class CaptchaHook {
     /**
      * 拦截逻辑：在show()执行后关闭对话框
      */
-    private static XC_MethodHook.Unhook hookCaptchaDialogShowAndClose(ClassLoader classLoader) {
+    private static Interceptor.Unhook hookCaptchaDialogShowAndClose(ClassLoader classLoader) {
         try {
-            Class<?> captchaDialogClass = XposedHelpers.findClass(CLASS_CAPTCHA_DIALOG, classLoader);
+            Class<?> captchaDialogClass = Members.findClass(CLASS_CAPTCHA_DIALOG, classLoader);
             
-            return XposedHelpers.findAndHookMethod(captchaDialogClass, "show", new XC_MethodHook() {
+            return Callbacks.findAndHookMethod(captchaDialogClass, "show", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     // show()执行后触发

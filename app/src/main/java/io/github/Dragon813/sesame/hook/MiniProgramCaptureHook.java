@@ -1,5 +1,8 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -33,9 +36,6 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.model.task.antGame.MiniGameVendorReporter;
 import io.github.Dragon813.sesame.util.ClassUtil;
 import io.github.Dragon813.sesame.util.Log;
@@ -343,7 +343,7 @@ public final class MiniProgramCaptureHook {
     // ==================== 1. OkHttp3/4 HTTP（无损 peekBody + 修复 url() 强转） ====================
 
     private static void hookOkHttpCall(Class<?> realCallClass, String className) {
-        int count = XposedBridge.hookAllMethods(realCallClass, "getResponseWithInterceptorChain", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(realCallClass, "getResponseWithInterceptorChain", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -351,17 +351,17 @@ public final class MiniProgramCaptureHook {
                 }
                 IN_HOOK.set(Boolean.TRUE);
                 try {
-                    Object request = XposedHelpers.callMethod(p.thisObject, "request");
+                    Object request = Members.callMethod(p.thisObject, "request");
                     if (request == null) {
                         return;
                     }
-                    String url = safeToString(XposedHelpers.callMethod(request, "url"));
+                    String url = safeToString(Members.callMethod(request, "url"));
                     if (!isGameHttpUrl(url)) {
                         return;
                     }
-                    String method = safeToString(XposedHelpers.callMethod(request, "method"));
+                    String method = safeToString(Members.callMethod(request, "method"));
                     String headers = extractOkHttpHeaders(request);
-                    String bodyStr = peekOkHttpRequestBody(XposedHelpers.callMethod(request, "body"));
+                    String bodyStr = peekOkHttpRequestBody(Members.callMethod(request, "body"));
                     if (url.contains("shryou.com") && !bodyStr.isEmpty()) {
                         MiniGameVendorReporter.observeTraffic(url, bodyStr);
                     }
@@ -385,11 +385,11 @@ public final class MiniProgramCaptureHook {
                 }
                 IN_HOOK.set(Boolean.TRUE);
                 try {
-                    Object request = XposedHelpers.callMethod(p.thisObject, "request");
+                    Object request = Members.callMethod(p.thisObject, "request");
                     if (request == null) {
                         return;
                     }
-                    String url = safeToString(XposedHelpers.callMethod(request, "url"));
+                    String url = safeToString(Members.callMethod(request, "url"));
                     if (!isGameHttpUrl(url)) {
                         return;
                     }
@@ -413,20 +413,20 @@ public final class MiniProgramCaptureHook {
 
     private static String extractOkHttpHeaders(Object request) {
         try {
-            Object headersObj = XposedHelpers.callMethod(request, "headers");
+            Object headersObj = Members.callMethod(request, "headers");
             if (headersObj == null) {
                 return "";
             }
-            int size = (Integer) XposedHelpers.callMethod(headersObj, "size");
+            int size = (Integer) Members.callMethod(headersObj, "size");
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < size; i++) {
-                String k = safeToString(XposedHelpers.callMethod(headersObj, "name", i));
+                String k = safeToString(Members.callMethod(headersObj, "name", i));
                 String lower = k.toLowerCase(Locale.ROOT);
                 if (lower.equals("authorization") || lower.contains("token") || lower.contains("sign")
                         || lower.contains("minimark") || lower.equals("referer") || lower.equals("appid")
                         || lower.equals("x-app-id") || lower.equals("x-uid") || lower.equals("uid")
                         || lower.equals("content-type")) {
-                    String v = safeToString(XposedHelpers.callMethod(headersObj, "value", i));
+                    String v = safeToString(Members.callMethod(headersObj, "value", i));
                     if (sb.length() > 0) {
                         sb.append("; ");
                     }
@@ -445,7 +445,7 @@ public final class MiniProgramCaptureHook {
         }
         try {
             try {
-                Object oneShot = XposedHelpers.callMethod(bodyObj, "isOneShot");
+                Object oneShot = Members.callMethod(bodyObj, "isOneShot");
                 if (Boolean.TRUE.equals(oneShot)) {
                     return "[oneShot body]";
                 }
@@ -453,7 +453,7 @@ public final class MiniProgramCaptureHook {
             }
             long len = -1;
             try {
-                Object cl = XposedHelpers.callMethod(bodyObj, "contentLength");
+                Object cl = Members.callMethod(bodyObj, "contentLength");
                 if (cl instanceof Long) {
                     len = (Long) cl;
                 }
@@ -463,10 +463,10 @@ public final class MiniProgramCaptureHook {
                 return "[body len=" + len + "]";
             }
             ClassLoader cl = bodyObj.getClass().getClassLoader();
-            Class<?> bufferCls = XposedHelpers.findClass("okio.Buffer", cl != null ? cl : hostClassLoader);
-            Object buffer = XposedHelpers.newInstance(bufferCls);
-            XposedHelpers.callMethod(bodyObj, "writeTo", buffer);
-            byte[] raw = (byte[]) XposedHelpers.callMethod(buffer, "readByteArray");
+            Class<?> bufferCls = Members.findClass("okio.Buffer", cl != null ? cl : hostClassLoader);
+            Object buffer = Members.newInstance(bufferCls);
+            Members.callMethod(bodyObj, "writeTo", buffer);
+            byte[] raw = (byte[]) Members.callMethod(buffer, "readByteArray");
             return formatPayloadBytes(raw);
         } catch (Throwable ignored) {
             return "";
@@ -475,24 +475,24 @@ public final class MiniProgramCaptureHook {
 
     private static String peekOkHttpResponseBody(Object response) {
         try {
-            Object bodyObj = XposedHelpers.callMethod(response, "body");
+            Object bodyObj = Members.callMethod(response, "body");
             if (bodyObj == null) {
                 return "";
             }
             String ct = "";
             try {
-                ct = safeToString(XposedHelpers.callMethod(bodyObj, "contentType")).toLowerCase(Locale.ROOT);
+                ct = safeToString(Members.callMethod(bodyObj, "contentType")).toLowerCase(Locale.ROOT);
             } catch (Throwable ignored) {
             }
             if (isBinaryContentType(ct)) {
                 return "[binary content-type=" + ct + "]";
             }
             // OkHttp3/4 原生无损 peekBody：不消费原流，不影响宿主读取
-            Object peeked = XposedHelpers.callMethod(response, "peekBody", (long) MAX_BODY_CAPTURE);
+            Object peeked = Members.callMethod(response, "peekBody", (long) MAX_BODY_CAPTURE);
             if (peeked == null) {
                 return "";
             }
-            byte[] bytes = (byte[]) XposedHelpers.callMethod(peeked, "bytes");
+            byte[] bytes = (byte[]) Members.callMethod(peeked, "bytes");
             return formatPayloadBytes(bytes);
         } catch (Throwable t) {
             return "[peekErr:" + t.getMessage() + "]";
@@ -502,7 +502,7 @@ public final class MiniProgramCaptureHook {
     // ==================== 2. OkHttp3/4 WebSocket ====================
 
     private static void hookOkHttpWebSocket(Class<?> clientClass) {
-        int count = XposedBridge.hookAllMethods(clientClass, "newWebSocket", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clientClass, "newWebSocket", new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -513,7 +513,7 @@ public final class MiniProgramCaptureHook {
                     Object req = (p.args != null && p.args.length > 0) ? p.args[0] : null;
                     Object listener = (p.args != null && p.args.length > 1) ? p.args[1] : null;
                     Object ws = p.getResult();
-                    String url = req != null ? safeToString(XposedHelpers.callMethod(req, "url")) : "";
+                    String url = req != null ? safeToString(Members.callMethod(req, "url")) : "";
                     if (!isGameAnyUrl(url)) {
                         return;
                     }
@@ -544,7 +544,7 @@ public final class MiniProgramCaptureHook {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(wsClass, "send", new XC_MethodHook() {
+            Callbacks.hookAllMethods(wsClass, "send", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length == 0) {
@@ -575,7 +575,7 @@ public final class MiniProgramCaptureHook {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(listenerClass, "onMessage", new XC_MethodHook() {
+            Callbacks.hookAllMethods(listenerClass, "onMessage", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length < 2) {
@@ -615,7 +615,7 @@ public final class MiniProgramCaptureHook {
         }
         try {
             // okio.ByteString -> toByteArray()
-            Object bytes = XposedHelpers.callMethod(obj, "toByteArray");
+            Object bytes = Members.callMethod(obj, "toByteArray");
             if (bytes instanceof byte[]) {
                 return formatPayloadBytes((byte[]) bytes);
             }
@@ -641,7 +641,7 @@ public final class MiniProgramCaptureHook {
             if (!hookedKeys.add("M:" + clazz.getName() + "#" + mn)) {
                 continue;
             }
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -694,7 +694,7 @@ public final class MiniProgramCaptureHook {
             if (!hookedKeys.add("M:" + clazz.getName() + "#" + mn)) {
                 continue;
             }
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -732,7 +732,7 @@ public final class MiniProgramCaptureHook {
     private static void hookCrvRequestProxy(Class<?> clazz) {
         int count = 0;
         try {
-            count = XposedBridge.hookAllMethods(clazz, "handleRequest", new XC_MethodHook() {
+            count = Callbacks.hookAllMethods(clazz, "handleRequest", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null) {
@@ -796,7 +796,7 @@ public final class MiniProgramCaptureHook {
                 continue;
             }
             final String shortCls = clazz.getSimpleName();
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -849,7 +849,7 @@ public final class MiniProgramCaptureHook {
                 continue;
             }
             final String shortCls = clazz.getSimpleName();
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length == 0) {
@@ -885,7 +885,7 @@ public final class MiniProgramCaptureHook {
         int count = 0;
         for (String methodName : new String[]{"sendJSONResponse", "sendBridgeResponse"}) {
             try {
-                count += XposedBridge.hookAllMethods(clazz, methodName, new XC_MethodHook() {
+                count += Callbacks.hookAllMethods(clazz, methodName, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam p) {
                         if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -917,7 +917,7 @@ public final class MiniProgramCaptureHook {
     // ==================== 5. 支付宝原生 H5 传输层 ====================
 
     private static void hookH5NetworkManager(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "enqueue", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "enqueue", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length == 0) {
@@ -955,7 +955,7 @@ public final class MiniProgramCaptureHook {
         int count = 0;
         // hook getInputStream：无损 Tee 包装，只在宿主读取流时同步抄送一份响应体
         try {
-            count += XposedBridge.hookAllMethods(clazz, "getInputStream", new XC_MethodHook() {
+            count += Callbacks.hookAllMethods(clazz, "getInputStream", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1030,7 +1030,7 @@ public final class MiniProgramCaptureHook {
             if (!hookedKeys.add("M:" + clazz.getName() + "#" + mn)) {
                 continue;
             }
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1059,7 +1059,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookHttpManager(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "execute", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "execute", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length == 0) {
@@ -1082,7 +1082,7 @@ public final class MiniProgramCaptureHook {
     private static void hookHttpUrlRequest(Class<?> clazz) {
         int count = 0;
         try {
-            count += XposedBridge.hookAllMethods(clazz, "setReqData", new XC_MethodHook() {
+            count += Callbacks.hookAllMethods(clazz, "setReqData", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1100,7 +1100,7 @@ public final class MiniProgramCaptureHook {
         } catch (Throwable ignored) {
         }
         try {
-            count += XposedBridge.hookAllConstructors(clazz, new XC_MethodHook() {
+            count += Callbacks.hookAllConstructors(clazz, new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1126,7 +1126,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookHttpWorker(Class<?> clazz) {
-        int count = XposedBridge.hookAllConstructors(clazz, new XC_MethodHook() {
+        int count = Callbacks.hookAllConstructors(clazz, new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null) {
@@ -1218,7 +1218,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookRvHttpRequestBuilder(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "build", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "build", new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1243,7 +1243,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookRvHttpRequest(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "getRequestData", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "getRequestData", new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1284,7 +1284,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookBridgeDispatcher(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "dispatch", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "dispatch", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn() || p.args == null || p.args.length == 0) {
@@ -1305,7 +1305,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookNativeCallContext(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "setParams", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "setParams", new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1326,7 +1326,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookNativeCallContextBuilder(Class<?> clazz) {
-        int count = XposedBridge.hookAllMethods(clazz, "build", new XC_MethodHook() {
+        int count = Callbacks.hookAllMethods(clazz, "build", new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1393,7 +1393,7 @@ public final class MiniProgramCaptureHook {
             if (!hookedKeys.add("M:" + clazz.getName() + "#" + mn)) {
                 continue;
             }
-            XposedBridge.hookAllMethods(clazz, mn, new XC_MethodHook() {
+            Callbacks.hookAllMethods(clazz, mn, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1421,7 +1421,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookAlipayRequest(Class<?> clazz) {
-        int count = XposedBridge.hookAllConstructors(clazz, new XC_MethodHook() {
+        int count = Callbacks.hookAllConstructors(clazz, new Interceptor() {
             @Override
             protected void afterHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1452,7 +1452,7 @@ public final class MiniProgramCaptureHook {
         int outCount = 0;
         int inCount = 0;
         try {
-            outCount = XposedBridge.hookAllMethods(clazz, "getOutputStream", new XC_MethodHook() {
+            outCount = Callbacks.hookAllMethods(clazz, "getOutputStream", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1484,7 +1484,7 @@ public final class MiniProgramCaptureHook {
                 }
             }).size();
 
-            inCount = XposedBridge.hookAllMethods(clazz, "getInputStream", new XC_MethodHook() {
+            inCount = Callbacks.hookAllMethods(clazz, "getInputStream", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (Boolean.TRUE.equals(IN_HOOK.get()) || !isDebugOn()) {
@@ -1541,7 +1541,7 @@ public final class MiniProgramCaptureHook {
                 @Override
                 public void run() {
                     try {
-                        XposedHelpers.callStaticMethod(webViewClass, "setWebContentsDebuggingEnabled", true);
+                        Members.callStaticMethod(webViewClass, "setWebContentsDebuggingEnabled", true);
                         Log.debug("WebView调试已开启(" + className + ") 进程=" + hostProcessName);
                     } catch (Throwable ignored) {
                     }
@@ -1552,7 +1552,7 @@ public final class MiniProgramCaptureHook {
     }
 
     private static void hookWebViewClass(final Class<?> webViewClass, final String className) {
-        int vcCount = XposedBridge.hookAllMethods(webViewClass, "setWebViewClient", new XC_MethodHook() {
+        int vcCount = Callbacks.hookAllMethods(webViewClass, "setWebViewClient", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (!isDebugOn() || p.args == null || p.args.length == 0 || p.args[0] == null) {
@@ -1564,7 +1564,7 @@ public final class MiniProgramCaptureHook {
             }
         }).size();
 
-        int ccCount = XposedBridge.hookAllMethods(webViewClass, "setWebChromeClient", new XC_MethodHook() {
+        int ccCount = Callbacks.hookAllMethods(webViewClass, "setWebChromeClient", new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (!isDebugOn() || p.args == null || p.args.length == 0 || p.args[0] == null) {
@@ -1586,20 +1586,20 @@ public final class MiniProgramCaptureHook {
             return;
         }
         try {
-            XC_MethodHook injectHook = new XC_MethodHook() {
+            Interceptor injectHook = new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (!isDebugOn() || p.args == null || p.args.length == 0 || p.args[0] == null) {
                         return;
                     }
                     try {
-                        XposedHelpers.callMethod(p.args[0], "evaluateJavascript", JS_NET_HOOK, null);
+                        Members.callMethod(p.args[0], "evaluateJavascript", JS_NET_HOOK, null);
                     } catch (Throwable ignored) {
                     }
                 }
             };
-            XposedBridge.hookAllMethods(clientClass, "onPageStarted", injectHook);
-            XposedBridge.hookAllMethods(clientClass, "onPageFinished", injectHook);
+            Callbacks.hookAllMethods(clientClass, "onPageStarted", injectHook);
+            Callbacks.hookAllMethods(clientClass, "onPageFinished", injectHook);
         } catch (Throwable ignored) {
             hookedKeys.remove(key);
         }
@@ -1611,7 +1611,7 @@ public final class MiniProgramCaptureHook {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(chromeClientClass, "onConsoleMessage", new XC_MethodHook() {
+            Callbacks.hookAllMethods(chromeClientClass, "onConsoleMessage", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
                     if (!isDebugOn() || p.args == null || p.args.length == 0 || p.args[0] == null) {
@@ -1875,7 +1875,7 @@ public final class MiniProgramCaptureHook {
             return null;
         }
         try {
-            return XposedHelpers.callMethod(obj, methodName);
+            return Members.callMethod(obj, methodName);
         } catch (Throwable ignored) {
             return null;
         }
@@ -1980,7 +1980,7 @@ public final class MiniProgramCaptureHook {
         }
         if (paramsObj != null) {
             try {
-                Object u = XposedHelpers.callMethod(paramsObj, "getString", "url");
+                Object u = Members.callMethod(paramsObj, "getString", "url");
                 if (u instanceof String && !((String) u).isEmpty()) {
                     return ((String) u).replace("\\/", "/");
                 }

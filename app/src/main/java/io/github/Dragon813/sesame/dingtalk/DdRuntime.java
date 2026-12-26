@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.util.FileUtil;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -137,8 +138,8 @@ public class DdRuntime {
             return;
         }
         writerStarted = true;
-        Thread thread = new Thread(() -> {
-            while (true) {
+        Lifetime.start("dd-runtime-log", () -> {
+            while (!Lifetime.isRetired()) {
                 String line;
                 try {
                     line = WRITE_QUEUE.take();
@@ -147,9 +148,7 @@ public class DdRuntime {
                 }
                 writeLine(line);
             }
-        }, "dd-runtime-log");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     private static void writeLine(String line) {

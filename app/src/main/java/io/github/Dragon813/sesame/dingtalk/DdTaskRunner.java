@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.BuildConfig;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -36,9 +37,9 @@ public class DdTaskRunner {
 
     private final DdLwpClient lwpClient;
 
-    private ExecutorService executor;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** 立即提醒单独线程: 不能排在正常轮次后面, 否则要点几分钟后才发出去 */
-    private ExecutorService remindExecutor;
+    private final ExecutorService remindExecutor = Executors.newSingleThreadExecutor();
 
     /** 贴贴发送限流: 20 条/分钟 */
     private static final int EMOTION_PER_MINUTE_LIMIT = 20;
@@ -107,6 +108,8 @@ public class DdTaskRunner {
     public DdTaskRunner(DdHostAdapter adapter, DdLwpClient lwpClient) {
         this.adapter = adapter;
         this.lwpClient = lwpClient;
+        Lifetime.onClose(executor::shutdownNow);
+        Lifetime.onClose(remindExecutor::shutdownNow);
     }
 
     public boolean isRunning() {
@@ -154,10 +157,7 @@ public class DdTaskRunner {
     }
 
     public void runAsync(DdConfig config) {
-        if (executor == null || executor.isShutdown()) {
-            executor = Executors.newSingleThreadExecutor();
-        }
-        executor.execute(() -> {
+        DdWork.execute(executor, () -> {
             try {
                 run(config);
             } catch (Throwable t) {
@@ -2114,10 +2114,7 @@ public class DdTaskRunner {
         if (config == null || cid == null || cid.isEmpty()) {
             return;
         }
-        if (remindExecutor == null || remindExecutor.isShutdown()) {
-            remindExecutor = Executors.newSingleThreadExecutor();
-        }
-        remindExecutor.execute(() -> {
+        DdWork.execute(remindExecutor, () -> {
             try {
                 DdRuntime.log("应贴提醒", "立即提醒开始处理 cid=" + cid);
                 runBeRemindNow(config, cid);

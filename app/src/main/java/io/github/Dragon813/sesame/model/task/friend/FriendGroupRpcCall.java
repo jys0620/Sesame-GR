@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.task.friend;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -10,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.entity.AlipayGroup;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.util.FileUtil;
@@ -124,11 +124,11 @@ public final class FriendGroupRpcCall {
             if (dao == null) {
                 return ids;
             }
-            Object group = XposedHelpers.callMethod(dao, "queryGroupById", groupId);
+            Object group = Members.callMethod(dao, "queryGroupById", groupId);
             if (group == null) {
                 return ids;
             }
-            Object members = XposedHelpers.getObjectField(group, "groupMemberIds");
+            Object members = Members.getObjectField(group, "groupMemberIds");
             if (members instanceof List) {
                 for (Object m : (List<?>) members) {
                     if (m != null && !StringUtil.isEmpty(String.valueOf(m))) {
@@ -157,11 +157,11 @@ public final class FriendGroupRpcCall {
             if (dao == null) {
                 return map;
             }
-            Object group = XposedHelpers.callMethod(dao, "queryGroupById", groupId);
+            Object group = Members.callMethod(dao, "queryGroupById", groupId);
             if (group == null) {
                 return map;
             }
-            Object accounts = XposedHelpers.getObjectField(group, "memberAccounts");
+            Object accounts = Members.getObjectField(group, "memberAccounts");
             if (!(accounts instanceof List)) {
                 return map;
             }
@@ -169,10 +169,10 @@ public final class FriendGroupRpcCall {
                 if (acc == null) {
                     continue;
                 }
-                String userId = str(XposedHelpers.getObjectField(acc, "userId"));
-                String account = str(XposedHelpers.getObjectField(acc, "account"));
+                String userId = str(Members.getObjectField(acc, "userId"));
+                String account = str(Members.getObjectField(acc, "account"));
                 if (StringUtil.isEmpty(userId)) {
-                    userId = str(XposedHelpers.getObjectField(acc, "userIdStr"));
+                    userId = str(Members.getObjectField(acc, "userIdStr"));
                 }
                 if (!StringUtil.isEmpty(userId) && !StringUtil.isEmpty(account)) {
                     map.put(userId, account);
@@ -194,7 +194,7 @@ public final class FriendGroupRpcCall {
                 return null;
             }
             Set<String> seen = new LinkedHashSet<>();
-            Object listObj = XposedHelpers.callMethod(dao, "queryGroupsInContact");
+            Object listObj = Members.callMethod(dao, "queryGroupsInContact");
             if (listObj instanceof List) {
                 for (Object group : (List<?>) listObj) {
                     addGroup(result, seen, group);
@@ -202,14 +202,14 @@ public final class FriendGroupRpcCall {
             }
             // 兜底：通讯录群为空时，用本地全部群ID补一轮
             if (result.isEmpty()) {
-                Object idsObj = XposedHelpers.callMethod(dao, "queryAllLocalGroups");
+                Object idsObj = Members.callMethod(dao, "queryAllLocalGroups");
                 if (idsObj instanceof List) {
                     for (Object idObj : (List<?>) idsObj) {
                         String gid = String.valueOf(idObj);
                         if (StringUtil.isEmpty(gid) || seen.contains(gid)) {
                             continue;
                         }
-                        Object group = XposedHelpers.callMethod(dao, "queryGroupById", gid);
+                        Object group = Members.callMethod(dao, "queryGroupById", gid);
                         addGroup(result, seen, group);
                     }
                 }
@@ -228,15 +228,15 @@ public final class FriendGroupRpcCall {
             return;
         }
         try {
-            String groupId = str(XposedHelpers.getObjectField(group, "groupId"));
+            String groupId = str(Members.getObjectField(group, "groupId"));
             if (StringUtil.isEmpty(groupId) || seen.contains(groupId)) {
                 return;
             }
-            String groupName = str(XposedHelpers.getObjectField(group, "groupName"));
+            String groupName = str(Members.getObjectField(group, "groupName"));
             if (StringUtil.isEmpty(groupName)) {
-                groupName = str(XposedHelpers.getObjectField(group, "aliasGroupName"));
+                groupName = str(Members.getObjectField(group, "aliasGroupName"));
             }
-            Object memberIds = XposedHelpers.getObjectField(group, "groupMemberIds");
+            Object memberIds = Members.getObjectField(group, "groupMemberIds");
             int count = memberIds instanceof List ? ((List<?>) memberIds).size() : 0;
             seen.add(groupId);
             result.add(new Object[]{groupId, groupName, count});
@@ -250,17 +250,17 @@ public final class FriendGroupRpcCall {
         if (cl == null) {
             return null;
         }
-        Class<?> helper = XposedHelpers.findClassIfExists(CACHE_HELPER, cl);
-        Class<?> daoClass = XposedHelpers.findClassIfExists(CACHE_DAO, cl);
+        Class<?> helper = Members.findClassIfExists(CACHE_HELPER, cl);
+        Class<?> daoClass = Members.findClassIfExists(CACHE_DAO, cl);
         if (helper == null || daoClass == null) {
             return null;
         }
         try {
-            return XposedHelpers.callStaticMethod(helper, "getCacheObj", uid, daoClass);
+            return Members.callStaticMethod(helper, "getCacheObj", uid, daoClass);
         }
         catch (Throwable ignored) {
             // 部分版本只有单参数重载
-            return XposedHelpers.callStaticMethod(helper, "getCacheObj", daoClass);
+            return Members.callStaticMethod(helper, "getCacheObj", daoClass);
         }
     }
 

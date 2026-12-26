@@ -1,8 +1,8 @@
 package io.github.Dragon813.sesame.hook;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -20,11 +20,11 @@ public class CompatHelpers {
      * 查找并 Hook 方法
      */
     public static void findAndHookMethod(Class<?> clazz, String methodName, Object... parameterTypesAndCallback) {
-        if (parameterTypesAndCallback.length == 0 || !(parameterTypesAndCallback[parameterTypesAndCallback.length - 1] instanceof XC_MethodHook)) {
+        if (parameterTypesAndCallback.length == 0 || !(parameterTypesAndCallback[parameterTypesAndCallback.length - 1] instanceof Interceptor)) {
             throw new IllegalArgumentException("no callback defined");
         }
         
-        XC_MethodHook callback = (XC_MethodHook) parameterTypesAndCallback[parameterTypesAndCallback.length - 1];
+        Interceptor callback = (Interceptor) parameterTypesAndCallback[parameterTypesAndCallback.length - 1];
         Object[] paramTypes = dropLast(parameterTypesAndCallback);
         
         Method method = findMethodExact(clazz, methodName, paramTypes);
@@ -35,14 +35,14 @@ public class CompatHelpers {
      * 查找并 Hook 构造函数（使用 ClassLoader）
      */
     public static void findAndHookConstructor(String className, ClassLoader classLoader, Object... parameterTypesAndCallback) {
-        if (parameterTypesAndCallback.length == 0 || !(parameterTypesAndCallback[parameterTypesAndCallback.length - 1] instanceof XC_MethodHook)) {
+        if (parameterTypesAndCallback.length == 0 || !(parameterTypesAndCallback[parameterTypesAndCallback.length - 1] instanceof Interceptor)) {
             throw new IllegalArgumentException("no callback defined");
         }
         
-        XC_MethodHook callback = (XC_MethodHook) parameterTypesAndCallback[parameterTypesAndCallback.length - 1];
+        Interceptor callback = (Interceptor) parameterTypesAndCallback[parameterTypesAndCallback.length - 1];
         Object[] paramTypes = dropLast(parameterTypesAndCallback);
         
-        Class<?> clazz = XposedHelpers.findClass(className, classLoader);
+        Class<?> clazz = Members.findClass(className, classLoader);
         Constructor<?> constructor = findConstructorExact(clazz, classLoader, paramTypes);
         io.github.Dragon813.sesame.hook.XpCompatEngine.hookMethod(constructor, callback);
     }
@@ -59,7 +59,7 @@ public class CompatHelpers {
      */
     private static Method findMethodExact(Class<?> clazz, ClassLoader classLoader, String methodName, Object... parameterTypes) {
         Class<?>[] paramClasses = convertToClassArray(parameterTypes, classLoader);
-        return XposedHelpers.findMethodExact(clazz, methodName, paramClasses);
+        return Members.findMethodExact(clazz, methodName, paramClasses);
     }
     
     /**
@@ -67,7 +67,7 @@ public class CompatHelpers {
      */
     private static Constructor<?> findConstructorExact(Class<?> clazz, ClassLoader classLoader, Object... parameterTypes) {
         Class<?>[] paramClasses = convertToClassArray(parameterTypes, classLoader);
-        return XposedHelpers.findConstructorExact(clazz, paramClasses);
+        return Members.findConstructorExact(clazz, paramClasses);
     }
     
     /**
@@ -84,7 +84,7 @@ public class CompatHelpers {
                     // 处理内部类（如 com.example.Outer$Inner）
                     String[] parts = className.split("\\$");
                     Class<?> outerClass = classLoader != null
-                                          ? XposedHelpers.findClass(parts[0], classLoader)
+                                          ? Members.findClass(parts[0], classLoader)
                                           : loadClass(parts[0]);
                     
                     Class<?> innerClass = null;
@@ -106,7 +106,7 @@ public class CompatHelpers {
                 } else {
                     // 普通类
                     Class<?> cls = classLoader != null
-                                   ? XposedHelpers.findClass(className, classLoader)
+                                   ? Members.findClass(className, classLoader)
                                    : loadClass(className);
                     paramClassList.add(cls);
                 }

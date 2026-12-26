@@ -1,7 +1,8 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Members;
 import dalvik.system.DexFile;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.Log;
 
 import java.io.File;
@@ -106,7 +107,7 @@ public class AlipayMiniMarkHelper {
 
     private static boolean addCandidate(String className) {
         try {
-            Class<?> clazz = XposedHelpers.findClassIfExists(className, classLoader);
+            Class<?> clazz = Members.findClassIfExists(className, classLoader);
             return clazz != null && addCandidate(clazz);
         } catch (Throwable t) {
             return false;
@@ -144,15 +145,15 @@ public class AlipayMiniMarkHelper {
             return;
         }
         dexScanStarted = true;
-        new Thread(() -> {
+        Lifetime.start("sesame-minimark-scan", () -> {
             int scanned = 0;
             try {
-                Object pathList = XposedHelpers.getObjectField(loader, "pathList");
-                Object[] dexElements = (Object[]) XposedHelpers.getObjectField(pathList, "dexElements");
+                Object pathList = Members.getObjectField(loader, "pathList");
+                Object[] dexElements = (Object[]) Members.getObjectField(pathList, "dexElements");
                 for (Object element : dexElements) {
                     File file;
                     try {
-                        file = (File) XposedHelpers.getObjectField(element, "path");
+                        file = (File) Members.getObjectField(element, "path");
                     } catch (Throwable ignored) {
                         continue;
                     }
@@ -187,7 +188,7 @@ public class AlipayMiniMarkHelper {
             } catch (Throwable t) {
                 Log.error("minimark 扫描失败: " + t);
             }
-        }, "sesame-minimark-scan").start();
+        });
     }
 
     private static boolean isAlipayPackage(String name) {

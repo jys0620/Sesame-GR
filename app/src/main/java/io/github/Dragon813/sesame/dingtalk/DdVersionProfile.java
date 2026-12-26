@@ -11,7 +11,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 
 /**
  * 钉钉版本适配表。
@@ -224,7 +224,7 @@ public class DdVersionProfile {
         }
         Class<?> sender;
         try {
-            sender = XposedHelpers.findClassIfExists(className, loader);
+            sender = Members.findClassIfExists(className, loader);
         } catch (Throwable t) {
             return null;
         }
@@ -321,7 +321,7 @@ public class DdVersionProfile {
 
     private static Class<?> load(ClassLoader loader, String name) {
         try {
-            return XposedHelpers.findClassIfExists(name, loader);
+            return Members.findClassIfExists(name, loader);
         } catch (Throwable t) {
             return null;
         }

@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.ImageZipCache;
 
 /**
@@ -47,6 +48,7 @@ public class DdAvatarCache {
 
     public static synchronized void init(ClassLoader loader) {
         classLoader = loader;
+        Lifetime.onClose(STATUS_EXECUTOR::shutdownNow);
     }
 
     public static File getZipFile() {
@@ -108,7 +110,7 @@ public class DdAvatarCache {
             return mediaId;
         }
         try {
-            Class<?> manager = XposedHelpers.findClassIfExists(MEDIA_ID_MANAGER, classLoader);
+            Class<?> manager = Members.findClassIfExists(MEDIA_ID_MANAGER, classLoader);
             if (manager == null) {
                 return null;
             }
@@ -138,6 +140,9 @@ public class DdAvatarCache {
 
     /** 下载是异步的, 延迟回读 zip 状态, 便于在运行日志里确认实际落包。 */
     private static void scheduleZipStatus() {
+        if (Lifetime.isRetired()) {
+            return;
+        }
         STATUS_EXECUTOR.schedule(() -> {
             File file = getZipFile();
             int entries = -1;

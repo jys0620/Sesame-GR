@@ -18,11 +18,11 @@ android {
     } catch (Exception ignored) { }
     def buildTime = new Date().format("yyyy-MM-dd HH:mm:ss", TimeZone.getTimeZone("Asia/Shanghai"))
 
-    compileSdk 34
+    compileSdk 37
     namespace 'io.github.Dragon813.sesame'
     defaultConfig {
         applicationId "io.github.Dragon813.sesame"
-        minSdk 21
+        minSdk 26
         //noinspection ExpiredTargetSdkVersion
         targetSdk 34
         versionCode gitCommitCount
@@ -173,7 +173,9 @@ tasks.named("preBuild").configure { dependsOn syncUserGuide }
 dependencies {
     //noinspection GradleCompatible
     implementation 'com.android.support:appcompat-v7:28.0.0'
-    compileOnly 'de.robv.android.xposed:api:82'
+    // 框架提供模块 API。应用只打包官方服务客户端。
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'io.github.libxposed:service:102.0.0'
     compileOnly group: 'org.projectlombok', name: 'lombok', version: '1.18.32'
     annotationProcessor group: 'org.projectlombok', name: 'lombok', version: '1.18.32'
     implementation 'com.elvishew:xlog:1.11.0'

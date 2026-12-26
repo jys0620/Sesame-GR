@@ -32,9 +32,10 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.FileUtil;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -399,8 +400,8 @@ public class DdCapture {
             return;
         }
         writerStarted = true;
-        Thread thread = new Thread(() -> {
-            while (true) {
+        Lifetime.start("dd-capture-log", () -> {
+            while (!Lifetime.isRetired()) {
                 String line;
                 try {
                     line = WRITE_QUEUE.take();
@@ -409,9 +410,7 @@ public class DdCapture {
                 }
                 writeLine(line);
             }
-        }, "dd-capture-log");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     private static void writeLine(String line) {
@@ -502,7 +501,7 @@ public class DdCapture {
         }
         accountProbeHooked = true;
         try {
-            XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() {
+            Callbacks.findAndHookMethod(Activity.class, "onResume", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!enabled || !(param.thisObject instanceof Activity)) {
@@ -522,8 +521,8 @@ public class DdCapture {
                     }
                 }
             });
-            XposedHelpers.findAndHookMethod(Activity.class, "dispatchTouchEvent",
-                    MotionEvent.class, new XC_MethodHook() {
+            Callbacks.findAndHookMethod(Activity.class, "dispatchTouchEvent",
+                    MotionEvent.class, new Interceptor() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {
                             if (!enabled) {
@@ -533,8 +532,8 @@ public class DdCapture {
                             lastTouchAt = System.currentTimeMillis();
                         }
                     });
-            XposedHelpers.findAndHookMethod(Activity.class, "startActivityForResult",
-                    Intent.class, int.class, Bundle.class, new XC_MethodHook() {
+            Callbacks.findAndHookMethod(Activity.class, "startActivityForResult",
+                    Intent.class, int.class, Bundle.class, new Interceptor() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {
                             if (!enabled) {
@@ -564,7 +563,7 @@ public class DdCapture {
         }
         for (String className : ACCOUNT_SERVICE_CLASSES) {
             try {
-                Class<?> type = XposedHelpers.findClassIfExists(className, classLoader);
+                Class<?> type = Members.findClassIfExists(className, classLoader);
                 if (type == null) {
                     continue;
                 }
@@ -785,7 +784,7 @@ public class DdCapture {
         return sb.toString();
     }
 
-    private static class AccountProbeHook extends XC_MethodHook {
+    private static class AccountProbeHook extends Interceptor {
 
         private final String channel;
         private final String owner;
@@ -866,7 +865,7 @@ public class DdCapture {
      * 便于手动发一条消息时抓到真实发送链路。
      */
     private static void hookChatPipeline() {
-        Class<?> sender = XposedHelpers.findClassIfExists(
+        Class<?> sender = Members.findClassIfExists(
                 "com.alibaba.android.dingtalkim.imtools.ChatMessageSender", classLoader);
         if (sender == null) {
             return;
@@ -883,7 +882,7 @@ public class DdCapture {
         }
         for (Constructor<?> constructor : sender.getDeclaredConstructors()) {
             try {
-                XposedBridge.hookMethod(constructor, new XC_MethodHook() {
+                Callbacks.hookMethod(constructor, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!enabled) {
@@ -898,14 +897,14 @@ public class DdCapture {
     }
 
     private static void hookLwp() {
-        Class<?> requestClass = XposedHelpers.findClassIfExists(
+        Class<?> requestClass = Members.findClassIfExists(
                 "com.alibaba.lightapp.runtime.plugin.internal.Request", classLoader);
         if (requestClass != null) {
             for (Method method : requestClass.getDeclaredMethods()) {
                 if (!"requestLwp".equals(method.getName())) {
                     continue;
                 }
-                hookMethod(method, new XC_MethodHook() {
+                hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!enabled) {
@@ -928,7 +927,7 @@ public class DdCapture {
                 });
             }
         }
-        Class<?> pluginClass = XposedHelpers.findClassIfExists(
+        Class<?> pluginClass = Members.findClassIfExists(
                 "com.alibaba.lightapp.runtime.Plugin", classLoader);
         if (pluginClass == null) {
             return;
@@ -936,7 +935,7 @@ public class DdCapture {
         for (Method method : pluginClass.getDeclaredMethods()) {
             String name = method.getName();
             if ("success".equals(name)) {
-                hookMethod(method, new XC_MethodHook() {
+                hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!enabled) {
@@ -957,7 +956,7 @@ public class DdCapture {
                     }
                 });
             } else if ("error".equals(name) || "fail".equals(name)) {
-                hookMethod(method, new XC_MethodHook() {
+                hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (enabled) {
@@ -976,13 +975,13 @@ public class DdCapture {
         }
         String apiName = "com.alibaba.android.dingtalkim.chat.member.MemberService";
         try {
-            Class<?> api = XposedHelpers.findClassIfExists(apiName, classLoader);
+            Class<?> api = Members.findClassIfExists(apiName, classLoader);
             if (api == null) {
                 DdRuntime.log("抓包", "未找到 " + apiName);
                 return;
             }
-            Object companion = XposedHelpers.getStaticObjectField(api, "a");
-            Object service = XposedHelpers.callMethod(companion, "a");
+            Object companion = Members.getStaticObjectField(api, "a");
+            Object service = Members.callMethod(companion, "a");
             if (service == null) {
                 DdRuntime.log("抓包", "MemberService 实例为空, 开启抓包时会重试");
                 return;
@@ -1016,7 +1015,7 @@ public class DdCapture {
     }
 
     private static void hookIm(String className) {
-        Class<?> type = XposedHelpers.findClassIfExists(className, classLoader);
+        Class<?> type = Members.findClassIfExists(className, classLoader);
         if (type == null) {
             DdRuntime.log("抓包", "未找到 IM 类 " + className);
             return;
@@ -1038,16 +1037,16 @@ public class DdCapture {
         DdRuntime.log("抓包", "IM hook " + className + " 方法数=" + count);
     }
 
-    private static boolean hookMethod(Method method, XC_MethodHook callback) {
+    private static boolean hookMethod(Method method, Interceptor callback) {
         try {
-            XposedBridge.hookMethod(method, callback);
+            Callbacks.hookMethod(method, callback);
             return true;
         } catch (Throwable ignored) {
             return false;
         }
     }
 
-    private static class ImHook extends XC_MethodHook {
+    private static class ImHook extends Interceptor {
 
         private final String owner;
 
@@ -1104,7 +1103,7 @@ public class DdCapture {
     }
 
     /** 把 Callback 参数换成转发代理, 先记录回调内容再交给原对象。 */
-    private static void wrapCallbacks(XC_MethodHook.MethodHookParam param, String origin) {
+    private static void wrapCallbacks(Interceptor.MethodHookParam param, String origin) {
         Method method = (Method) param.method;
         Class<?>[] types = method.getParameterTypes();
         for (int i = 0; i < types.length; i++) {

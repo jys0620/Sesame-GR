@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Bitmap;
@@ -94,7 +95,16 @@ public final class PuzzleCaptchaSolver {
 
     // 以下仅主线程访问
     private static boolean polling;
-    private static boolean busy;
+    static {
+        Lifetime.onClose(WORKER::shutdownNow);
+        Lifetime.onClose(() -> MAIN.removeCallbacksAndMessages(null));
+    }
+
+    private static volatile boolean busy;
+
+    static boolean isWorking() {
+        return busy;
+    }
     private static int polls;
     private static int maxPolls = MAX_POLLS;
     /** 连续多少次扫描没有发现 WebView，用于尽快退回本地滑动方案。 */
