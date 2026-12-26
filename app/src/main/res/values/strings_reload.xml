@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reload_module">Reload module</string>
+    <string name="reload_pick">Select a process to reload</string>
+    <string name="reload_item">%1$s\nPID %2$d · %3$s</string>
+    <string name="reload_current">Up to date</string>
+    <string name="reload_stale">Update available</string>
+    <string name="reload_last_failed">Last reload failed</string>
+    <string name="reload_in_progress">Reload in progress</string>
+    <string name="reload_send">Reload</string>
+    <string name="reload_confirm">Load the installed module in %1$s (PID %2$d)? The module may decline if work is running or queued.</string>
+    <string name="reload_service">Xposed service unavailable. Enable the module in a framework supporting API 102 and try again.</string>
+    <string name="reload_old_api">Hot reload requires Xposed service API 102 or later.</string>
+    <string name="reload_no_targets">No supported process has loaded the module. Check the scope and reopen Alipay or DingTalk.</string>
+    <string name="reload_waiting">Waiting for the framework to reload the module…</string>
+    <string name="reload_success">Module reloaded.</string>
+    <string name="reload_refused">The running module declined the reload. Retry when idle or restart the app.</string>
+    <string name="reload_unsupported">No compatible update is available. Restart the app if needed.</string>
+    <string name="reload_died">The selected process has exited. Reopen the app and try again.</string>
+    <string name="reload_failed">Reload failed. %1$s</string>
+    <string name="reload_error">Cannot reach the framework or the target has changed. Refresh the process list and try again.</string>
+    <string name="reload_timeout">No response yet. Reopen the menu to check the process status.</string>
+</resources>

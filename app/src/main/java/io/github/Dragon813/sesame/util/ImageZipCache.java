@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.util;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -43,6 +44,11 @@ public class ImageZipCache {
     /** 写包串行，避免并发重写整个 zip */
     private static final ExecutorService writer = Executors.newSingleThreadExecutor();
     /** 写包互斥锁（同步写入路径共用） */
+    static {
+        Lifetime.onClose(downloadPool::shutdownNow);
+        Lifetime.onClose(writer::shutdownNow);
+    }
+
     private static final Object writeLock = new Object();
 
     private final File zipFile;

@@ -15,9 +15,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Members;
 
 /**
  * 被贴贴统计。
@@ -58,6 +59,7 @@ public final class DdEmotionObserver {
             return;
         }
         installed = true;
+        Lifetime.onClose(worker::shutdownNow);
         loader = classLoader;
         adapter = hostAdapter;
         context = appContext;
@@ -65,7 +67,7 @@ public final class DdEmotionObserver {
     }
 
     private static void hookMessageCache() {
-        Class<?> messageCache = XposedHelpers.findClassIfExists(
+        Class<?> messageCache = Members.findClassIfExists(
                 "com.alibaba.wukong.im.message.MessageCache", loader);
         if (messageCache == null) {
             DdRuntime.log(TAG, "未找到 MessageCache, 无法统计被贴贴");
@@ -88,7 +90,7 @@ public final class DdEmotionObserver {
             if (!hasString) {
                 // 新消息插入链路: 只用于识别服务端“暂时无法使用能量表情”提示
                 try {
-                    XposedBridge.hookMethod(method, new XC_MethodHook() {
+                    Callbacks.hookMethod(method, new Interceptor() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
                             try {
@@ -103,7 +105,7 @@ public final class DdEmotionObserver {
                 continue;
             }
             try {
-                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                Callbacks.hookMethod(method, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         try {
@@ -248,7 +250,7 @@ public final class DdEmotionObserver {
         }
         final String targetCid = cid;
         final long targetMsgId = sourceMsgId;
-        worker.execute(() -> {
+        DdWork.execute(worker, () -> {
             try {
                 long sender = lookupSender(targetCid, targetMsgId);
                 if (sender > 0L) {

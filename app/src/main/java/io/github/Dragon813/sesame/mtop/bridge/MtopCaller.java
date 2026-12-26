@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.mtop.bridge;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.mtop.intervallimit.MtopIntervalLimit;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -70,7 +70,7 @@ public class MtopCaller {
                 return null;
             }
 
-            Object map = XposedHelpers.newInstance(jsonCls);
+            Object map = Members.newInstance(jsonCls);
             put.invoke(map, "apiName", apiName);
             put.invoke(map, "apiVersion", apiVersion == null || apiVersion.isEmpty() ? "1.0" : apiVersion);
             put.invoke(map, "dataText", dataText);
@@ -93,23 +93,23 @@ public class MtopCaller {
             if (headersJson != null && !headersJson.isEmpty()) {
                 headersObj = parseJson(loader, headersJson);
                 if (headersObj == null) {
-                    headersObj = XposedHelpers.newInstance(jsonCls);
+                    headersObj = Members.newInstance(jsonCls);
                 }
             } else {
-                headersObj = XposedHelpers.newInstance(jsonCls);
+                headersObj = Members.newInstance(jsonCls);
             }
             put.invoke(map, "headers", headersObj);
 
-            Object ret = XposedHelpers.callMethod(svc, "syncRequestFastJson", map);
+            Object ret = Members.callMethod(svc, "syncRequestFastJson", map);
             if (ret == null) {
                 Log.i(TAG, "call 返回 null，api=" + apiName);
                 return null;
             }
 
             try {
-                Object second = XposedHelpers.getObjectField(ret, "second");
+                Object second = Members.getObjectField(ret, "second");
                 if (second != null) return String.valueOf(second);
-                Object first = XposedHelpers.getObjectField(ret, "first");
+                Object first = Members.getObjectField(ret, "first");
                 if (first != null) return String.valueOf(first);
             } catch (Throwable ignored) {
             }
@@ -124,7 +124,7 @@ public class MtopCaller {
     private static Class<?> ensureJsonCls(ClassLoader loader) {
         if (jsonClsCache != null) return jsonClsCache;
         try {
-            Class<?> c = XposedHelpers.findClass("com.alibaba.fastjson.JSONObject", loader);
+            Class<?> c = Members.findClass("com.alibaba.fastjson.JSONObject", loader);
             jsonClsCache = c;
             return c;
         } catch (Throwable t) {
@@ -146,10 +146,10 @@ public class MtopCaller {
     private static Object resolveMethodEnum(ClassLoader loader, boolean usePost) {
         try {
             if (methodEnumClsCache == null) {
-                methodEnumClsCache = XposedHelpers.findClass(
+                methodEnumClsCache = Members.findClass(
                         "mtopsdk.mtop.domain.MethodEnum", loader);
             }
-            return XposedHelpers.getStaticObjectField(
+            return Members.getStaticObjectField(
                     methodEnumClsCache, usePost ? "POST" : "GET");
         } catch (Throwable t) {
             return null;
@@ -159,7 +159,7 @@ public class MtopCaller {
     private static Object parseJson(ClassLoader loader, String json) {
         try {
             if (parseObjectMethodCache == null) {
-                Class<?> jsonParserCls = XposedHelpers.findClass(
+                Class<?> jsonParserCls = Members.findClass(
                         "com.alibaba.fastjson.JSON", loader);
                 parseObjectMethodCache = jsonParserCls.getMethod("parseObject", String.class);
             }

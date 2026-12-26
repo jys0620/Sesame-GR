@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.task.antGame;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import static io.github.Dragon813.sesame.hook.AlipayMiniMarkHelper.getAlipayMiniMark;
 
 import io.github.Dragon813.sesame.hook.AlipayMiniMarkHelper;
@@ -158,7 +159,7 @@ public enum GameTask {
      */
     public void report(String gameType,int eggCount) {
         int totalNeeded = eggCount * (this.requestsPerEgg + 1); // 多1次确保网络请求不会错误
-        new Thread(() -> {
+        Lifetime.startTask("Sesame-Game", () -> {
             this.cachedToken = login();
             if (this.cachedToken == null || this.cachedToken.isEmpty()) {
                  Log.i("无法获取⚠️有效的Token，放弃上报任务");
@@ -181,7 +182,7 @@ public enum GameTask {
                 }
             }
             Log.record("任务流程🏁运行结束");
-        }).start();
+        });
     }
 
     /**
@@ -195,7 +196,7 @@ public enum GameTask {
         if (times <= 0) {
             return;
         }
-        new Thread(() -> {
+        Lifetime.startTask("Sesame-Game", () -> {
             this.cachedToken = login();
             if (this.cachedToken == null || this.cachedToken.isEmpty()) {
                 Log.i("无法获取⚠️有效的Token，放弃上报任务");
@@ -217,7 +218,7 @@ public enum GameTask {
                 }
             }
             Log.record("任务流程🏁运行结束");
-        }).start();
+        });
     }
 
     /**

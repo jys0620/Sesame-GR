@@ -9,7 +9,7 @@ buildscript {
         maven { url 'https://maven.aliyun.com/repository/google/'}
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.7.0'
+        classpath 'com.android.tools.build:gradle:9.2.1'
     }
 }
 
@@ -17,7 +17,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://api.xposed.info/' }
         maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public/' }
         maven { url 'https://repo.huaweicloud.com/repository/maven/' }
         maven { url 'https://maven.aliyun.com/repository/public/' }

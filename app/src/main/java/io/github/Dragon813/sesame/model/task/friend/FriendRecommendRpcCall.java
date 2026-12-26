@@ -1,9 +1,9 @@
 package io.github.Dragon813.sesame.model.task.friend;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;
@@ -72,45 +72,45 @@ public final class FriendRecommendRpcCall {
             if (rpcService == null) {
                 return users;
             }
-            Class<?> rpcClass = XposedHelpers.findClassIfExists(
+            Class<?> rpcClass = Members.findClassIfExists(
                     "com.alipay.mobilerelation.rpc.RelationRecommendRpc", cl);
             if (rpcClass == null) {
                 return users;
             }
-            Object proxy = XposedHelpers.callMethod(rpcService, "getRpcProxy", rpcClass);
+            Object proxy = Members.callMethod(rpcService, "getRpcProxy", rpcClass);
             if (proxy == null) {
                 return users;
             }
-            Class<?> reqClass = XposedHelpers.findClassIfExists(
+            Class<?> reqClass = Members.findClassIfExists(
                     "com.alipay.mobilerelation.rpc.protobuf.request.RelationRecommendRequest", cl);
             if (reqClass == null) {
                 return users;
             }
-            Object req = XposedHelpers.newInstance(reqClass);
-            XposedHelpers.setObjectField(req, "bizId", "");
-            XposedHelpers.setObjectField(req, "queryNo", "");
-            XposedHelpers.setObjectField(req, "sceneId", "");
-            XposedHelpers.setObjectField(req, "allowQueryContact", "");
+            Object req = Members.newInstance(reqClass);
+            Members.setObjectField(req, "bizId", "");
+            Members.setObjectField(req, "queryNo", "");
+            Members.setObjectField(req, "sceneId", "");
+            Members.setObjectField(req, "allowQueryContact", "");
 
-            Object result = XposedHelpers.callMethod(proxy, "getRecommendList", req);
+            Object result = Members.callMethod(proxy, "getRecommendList", req);
             if (result == null) {
                 return users;
             }
-            Object code = XposedHelpers.getObjectField(result, "resultCode");
-            Object desc = XposedHelpers.getObjectField(result, "resultDesc");
-            List<Object> list = (List<Object>) XposedHelpers.getObjectField(result, "recommendUserInfoList");
+            Object code = Members.getObjectField(result, "resultCode");
+            Object desc = Members.getObjectField(result, "resultDesc");
+            List<Object> list = (List<Object>) Members.getObjectField(result, "recommendUserInfoList");
             if (list != null) {
                 for (Object item : list) {
                     if (item == null) {
                         continue;
                     }
                     RecUser u = new RecUser();
-                    u.userId = str(XposedHelpers.getObjectField(item, "userId"));
+                    u.userId = str(Members.getObjectField(item, "userId"));
                     u.name = firstNonEmpty(
-                            str(XposedHelpers.getObjectField(item, "viewName")),
-                            str(XposedHelpers.getObjectField(item, "remark")));
-                    u.headImg = strNullable(XposedHelpers.getObjectField(item, "headImg"));
-                    u.realNameStatus = strNullable(XposedHelpers.getObjectField(item, "realNameStatus"));
+                            str(Members.getObjectField(item, "viewName")),
+                            str(Members.getObjectField(item, "remark")));
+                    u.headImg = strNullable(Members.getObjectField(item, "headImg"));
+                    u.realNameStatus = strNullable(Members.getObjectField(item, "realNameStatus"));
                     if (!StringUtil.isEmpty(u.userId)) {
                         users.add(u);
                     }

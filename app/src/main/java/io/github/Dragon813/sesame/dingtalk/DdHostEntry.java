@@ -1,7 +1,6 @@
 package io.github.Dragon813.sesame.dingtalk;
 
 import android.app.AlarmManager;
-import android.app.AndroidAppHelper;
 import android.app.Application;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -10,8 +9,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -21,9 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.util.Log;
 
 /**
@@ -85,7 +82,10 @@ public class DdHostEntry {
 
     private static boolean installed;
 
-    private static Context appContext;
+    private static volatile Context appContext;
+
+    /** 仅当宿主初始化完整结束，才允许框架更换代码。 */
+    private static volatile boolean ready;
 
     private static ClassLoader hostClassLoader;
 
@@ -116,15 +116,12 @@ public class DdHostEntry {
      */
     static void showToast(String text) {
         try {
-            Context context = AndroidAppHelper.currentApplication();
-            if (context == null) {
-                context = appContext;
-            }
+            Context context = appContext;
             if (context == null) {
                 return;
             }
             final Context toastContext = context;
-            new Handler(Looper.getMainLooper()).post(() -> {
+            DdWork.post(() -> {
                 try {
                     Toast.makeText(toastContext, text, Toast.LENGTH_SHORT).show();
                 } catch (Throwable ignored) {
@@ -134,18 +131,61 @@ public class DdHostEntry {
         }
     }
 
-    public static void install(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (installed) {
+    public static Context currentContext() {
+        return appContext;
+    }
+
+    /** 主线程串行调用，成功后只允许执行 retire，不再接收任务。 */
+    public static boolean canReload() {
+        return ready && appContext != null && !runner.isRunning() && !lwpClient.hasPendingRequests()
+                && DdWork.freezeIfIdle();
+    }
+
+    public static void retire() {
+        ready = false;
+        Context context = appContext;
+        if (context == null) {
+            return;
+        }
+        if (receiver != null) {
+            try {
+                context.unregisterReceiver(receiver);
+            } catch (RuntimeException e) {
+                android.util.Log.w("Sesame", "钉钉接收器注销失败", e);
+            }
+            receiver = null;
+        }
+        if (alarmIntent != null) {
+            try {
+                AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                if (manager != null) {
+                    manager.cancel(alarmIntent);
+                }
+            } catch (RuntimeException e) {
+                android.util.Log.w("Sesame", "钉钉定时取消失败", e);
+            }
+            alarmIntent = null;
+        }
+        appContext = null;
+    }
+
+    public static synchronized void install(ClassLoader loader, Context restoredContext) {
+        if (installed || Lifetime.isRetired()) {
             return;
         }
         installed = true;
-        hostClassLoader = lpparam.classLoader;
+        hostClassLoader = loader;
+        if (restoredContext != null) {
+            // 热重载不会重放 Application.attach，不等待已经发生过的回调。
+            init(restoredContext, true);
+            return;
+        }
         try {
-            XposedHelpers.findAndHookMethod(Application.class, "attach", Context.class, new XC_MethodHook() {
+            Callbacks.findAndHookMethod(Application.class, "attach", Context.class, new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     try {
-                        init((Context) param.args[0]);
+                        init((Application) param.thisObject, false);
                     } catch (Throwable t) {
                         Log.printStackTrace(t);
                         DdRuntime.logThrowable("启动", t);
@@ -197,8 +237,8 @@ public class DdHostEntry {
         }
     }
 
-    private static synchronized void init(Context context) {
-        if (appContext != null || context == null) {
+    private static synchronized void init(Context context, boolean reloading) {
+        if (appContext != null || context == null || Lifetime.isRetired()) {
             return;
         }
         // Application.attach 回调时 LoadedApk.mApplication 还未赋值, getApplicationContext()
@@ -268,11 +308,19 @@ public class DdHostEntry {
         // 版本适配自检: 一条记录汇总贴贴/发消息/LWP/保活的命中情况, 换版本时先看这条
         DdSelfCheck.report(hostClassLoader, profile, lwpClient, versionName, versionCode);
         if (!profile.supported) {
+            ready = true;
             DdRuntime.log("启动", "钉钉版本=" + versionName + "(" + versionCode
                     + ") 低于支持下限 7.6.20, 已停用");
             return;
         }
         refreshAccount();
+        if (reloading) {
+            // 恢复监听和正常排程，不重复冷启动时的同步、查询与立即执行。
+            refreshLogSwitches();
+            scheduleAlarm();
+            ready = true;
+            return;
+        }
         DdAccountSwitchBridge.syncKnownAccountsSilently();
         // 模块启动时只做后台无界面同步, 不拉起切换账号页(单账号时会弹出无意义的切号界面)
         runQueryAsync(() -> DdAccountSwitchBridge.requestHeadlessSync());
@@ -298,6 +346,7 @@ public class DdHostEntry {
             scheduleAlarm();
             runWithAccountCheck();
         });
+        ready = true;
         DdRuntime.log("启动", "钉钉版本=" + versionName + "(" + versionCode + ") 发送类="
                 + profile.senderClass + " LWP=" + lwpClient.isHooked());
     }
@@ -370,6 +419,9 @@ public class DdHostEntry {
         receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                if (!ready || Lifetime.isRetired()) {
+                    return;
+                }
                 String action = intent == null ? null : intent.getAction();
                 if (action == null) {
                     return;
@@ -597,14 +649,14 @@ public class DdHostEntry {
      * 群/成员查询可能阻塞, 放到后台线程, 避免阻塞广播主线程。
      */
     private static void runQueryAsync(Runnable task) {
-        new Thread(() -> {
+        DdWork.execute(command -> Lifetime.start("dd-query", command), () -> {
             try {
                 task.run();
             } catch (Throwable t) {
                 Log.printStackTrace(t);
                 DdRuntime.log("查询异常", String.valueOf(t.getMessage()));
             }
-        }, "dd-query").start();
+        });
     }
 
     /**

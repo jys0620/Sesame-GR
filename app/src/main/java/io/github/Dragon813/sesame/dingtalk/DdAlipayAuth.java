@@ -2,8 +2,6 @@ package io.github.Dragon813.sesame.dingtalk;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -238,7 +236,7 @@ public final class DdAlipayAuth {
             Method auth = implClass.getMethod("auth", Activity.class, String.class, callbackClass);
             auth.setAccessible(true);
             // 拉起支付宝页涉及 Activity 启动, 统一投递到主线程执行, 结果仍由回调 latch 等待
-            new Handler(Looper.getMainLooper()).post(() -> {
+            DdWork.post(() -> {
                 try {
                     DdRuntime.log(TAG, "反射调用 " + PAY_IMPL_CLASS + "#auth, 等待支付宝回调");
                     auth.invoke(impl, activity, signed, callback);

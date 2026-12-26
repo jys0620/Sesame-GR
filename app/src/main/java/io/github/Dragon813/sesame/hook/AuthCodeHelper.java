@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.hook;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 import java.util.HashMap;
 import java.util.Collections;
@@ -37,45 +37,45 @@ public class AuthCodeHelper {
                 return null;
             }
             // 1. 获取并实例化 Oauth2AuthCodeServiceImpl 类
-            Class<?> oauth2AuthCodeServiceImplClass = XposedHelpers.findClass(
+            Class<?> oauth2AuthCodeServiceImplClass = Members.findClass(
                     "com.alibaba.ariver.rpc.biz.proxy.Oauth2AuthCodeServiceImpl",
                     classLoader
             );
-            Object oauth2AuthCodeServiceImpl = XposedHelpers.newInstance(oauth2AuthCodeServiceImplClass);
+            Object oauth2AuthCodeServiceImpl = Members.newInstance(oauth2AuthCodeServiceImplClass);
             
             // 2. 获取并实例化 AuthSkipRequestModel 类
-            Class<?> authSkipRequestModelClass = XposedHelpers.findClass(
+            Class<?> authSkipRequestModelClass = Members.findClass(
                     "com.alibaba.ariver.permission.openauth.model.request.AuthSkipRequestModel",
                     classLoader
             );
-            Object authSkipRequestModel = XposedHelpers.newInstance(authSkipRequestModelClass);
+            Object authSkipRequestModel = Members.newInstance(authSkipRequestModelClass);
             
             // 3. 设置 AuthSkipRequestModel 的参数
-            XposedHelpers.callMethod(authSkipRequestModel, "setAppId", appId);
-            XposedHelpers.callMethod(
+            Members.callMethod(authSkipRequestModel, "setAppId", appId);
+            Members.callMethod(
                     authSkipRequestModel,
                     "setCurrentPageUrl",
                     "https://" + appId + ".hybrid.alipay-eco.com/index.html"
             );
-            XposedHelpers.callMethod(authSkipRequestModel, "setFromSystem", "mobilegw_android");
+            Members.callMethod(authSkipRequestModel, "setFromSystem", "mobilegw_android");
             // Java 中 List.of 是不可变列表，对应 Kotlin 的 listOf
-            XposedHelpers.callMethod(authSkipRequestModel, "setScopeNicks", Collections.singletonList("auth_base"));
-            XposedHelpers.callMethod(
+            Members.callMethod(authSkipRequestModel, "setScopeNicks", Collections.singletonList("auth_base"));
+            Members.callMethod(
                     authSkipRequestModel,
                     "setState",
                     "QnJpbmcgc21hbGwgYW5kIGJlYXV0aWZ1bCBjaGFuZ2VzIHRvIHRoZSB3b3JsZA=="
             );
-            XposedHelpers.callMethod(authSkipRequestModel, "setIsvAppId", "");
-            XposedHelpers.callMethod(authSkipRequestModel, "setExtInfo", new HashMap<String, String>());
+            Members.callMethod(authSkipRequestModel, "setIsvAppId", "");
+            Members.callMethod(authSkipRequestModel, "setExtInfo", new HashMap<String, String>());
             
             // 构建并设置 appExtInfo 参数
             HashMap<String, String> appExtInfo = new HashMap<>();
             appExtInfo.put("channel", "tinyapp");
             appExtInfo.put("clientAppId", appId);
-            XposedHelpers.callMethod(authSkipRequestModel, "setAppExtInfo", appExtInfo);
+            Members.callMethod(authSkipRequestModel, "setAppExtInfo", appExtInfo);
 
             // 4. 调用 getAuthSkipResult 方法获取授权结果
-            Object authSkipResult = XposedHelpers.callMethod(
+            Object authSkipResult = Members.callMethod(
                     oauth2AuthCodeServiceImpl,
                     "getAuthSkipResult",
                     "AP",
@@ -85,9 +85,9 @@ public class AuthCodeHelper {
             
             // 5. 解析返回结果中的授权码
             if (authSkipResult != null) {
-                Object authExecuteResult = XposedHelpers.callMethod(authSkipResult, "getAuthExecuteResult");
+                Object authExecuteResult = Members.callMethod(authSkipResult, "getAuthExecuteResult");
                 if (authExecuteResult != null) {
-                    Object authCodeObj = XposedHelpers.callMethod(authExecuteResult, "getAuthCode");
+                    Object authCodeObj = Members.callMethod(authExecuteResult, "getAuthCode");
                     return authCodeObj instanceof String ? (String) authCodeObj : null;
                 }
             }

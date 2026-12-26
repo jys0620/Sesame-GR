@@ -2,7 +2,7 @@ package io.github.Dragon813.sesame.dingtalk;
 
 import java.lang.reflect.Method;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 
 /**
  * 版本适配自检。
@@ -100,7 +100,7 @@ public final class DdSelfCheck {
 
     private static Class<?> load(ClassLoader loader, String name) {
         try {
-            return XposedHelpers.findClassIfExists(name, loader);
+            return Members.findClassIfExists(name, loader);
         } catch (Throwable t) {
             return null;
         }

@@ -1,5 +1,8 @@
 package io.github.Dragon813.sesame.model.task.antSports;
 
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -11,8 +14,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.data.ConfigV2;
 import io.github.Dragon813.sesame.data.ModelFields;
 import io.github.Dragon813.sesame.data.ModelGroup;
@@ -161,7 +162,7 @@ public class AntSports extends ModelTask {
     @Override
     public void boot(ClassLoader classLoader) {
         try {
-            XposedHelpers.findAndHookMethod("com.alibaba.health.pedometer.core.datasource.PedometerAgent", classLoader, "readDailyStep", new XC_MethodHook() {
+            Callbacks.findAndHookMethod("com.alibaba.health.pedometer.core.datasource.PedometerAgent", classLoader, "readDailyStep", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     int hour = Integer.parseInt(Log.getFormatTime().split(":")[0]);
@@ -298,18 +299,18 @@ public class AntSports extends ModelTask {
             Class<?> rpcManagerClass = classLoader.loadClass("com.alibaba.health.pedometer.intergation.rpc.RpcManager");
             Object rpcManager;
             try {
-                rpcManager = XposedHelpers.callStaticMethod(rpcManagerClass, "a");
+                rpcManager = Members.callStaticMethod(rpcManagerClass, "a");
             } catch (Throwable oldVersionError) {
                 Class<?> holderClass = classLoader.loadClass("com.alipay.mobile.healthcommon.obfuscated.c.a");
                 Object holder;
                 try {
-                    holder = XposedHelpers.getStaticObjectField(holderClass, "a");
+                    holder = Members.getStaticObjectField(holderClass, "a");
                 } catch (Throwable fieldError) {
-                    holder = XposedHelpers.getStaticObjectField(holderClass, "f198771a");
+                    holder = Members.getStaticObjectField(holderClass, "f198771a");
                 }
                 rpcManager = holder;
             }
-            return (Boolean) XposedHelpers.callMethod(rpcManager, "a", step, Boolean.FALSE, "system");
+            return (Boolean) Members.callMethod(rpcManager, "a", step, Boolean.FALSE, "system");
         } catch (Throwable t) {
             Log.error(TAG, "syncStep err:");
             Log.printStackTrace(TAG, t);

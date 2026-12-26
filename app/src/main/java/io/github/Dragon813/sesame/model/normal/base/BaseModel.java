@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.normal.base;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -243,7 +244,7 @@ public class BaseModel extends Model {
     }
 
     public static void initData() {
-        new Thread(() -> {
+        Lifetime.startTask("Sesame-InitData", () -> {
             try {
                 TimeUtil.sleep(5000);
                 ProtectEcology.initForest();
@@ -251,7 +252,7 @@ public class BaseModel extends Model {
             } catch (Exception e) {
                 Log.printStackTrace(e);
             }
-        }).start();
+        });
     }
 
 

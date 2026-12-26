@@ -1,5 +1,7 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.pm.ApplicationInfo;
@@ -25,8 +27,6 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import dalvik.system.DexFile;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.util.FeatureFlagStore;
 import io.github.Dragon813.sesame.util.Log;
 
@@ -143,7 +143,7 @@ public final class AccountLimitHook {
                     + profile.accountSegment + " action=service_fallback");
         }
         try {
-            Class<?> activityClass = XposedHelpers.findClass(BASE_ACTIVITY, classLoader);
+            Class<?> activityClass = Members.findClass(BASE_ACTIVITY, classLoader);
             int[] counts = hookAccountListMethods(activityClass);
             int queryCount = hookQueryAccountList(activityClass);
             Log.i(TAG, "[AccountCompat] event=class_hook target=base list=" + counts[0]
@@ -387,7 +387,7 @@ public final class AccountLimitHook {
 
     private static void hookV2Activity(ClassLoader classLoader) {
         try {
-            Class<?> activityClass = XposedHelpers.findClass(V2_ACTIVITY, classLoader);
+            Class<?> activityClass = Members.findClass(V2_ACTIVITY, classLoader);
             int[] counts = hookAccountListMethods(activityClass);
             int queryCount = hookQueryAccountList(activityClass);
             Log.i(TAG, "[AccountCompat] event=class_hook target=v2 list=" + counts[0]
@@ -422,7 +422,7 @@ public final class AccountLimitHook {
             }
             try {
                 Method setAdapter = clazz.getDeclaredMethod("setAdapter", ListAdapter.class);
-                XpCompatEngine.hookMethod(setAdapter, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(setAdapter, new Interceptor() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isAccountListProtected()
@@ -520,7 +520,7 @@ public final class AccountLimitHook {
                 + " action=" + (field == null ? "original" : "hook_getCount"));
         if (replaced) {
             try {
-                XposedHelpers.callMethod(adapter, "notifyDataSetChanged");
+                Members.callMethod(adapter, "notifyDataSetChanged");
             } catch (Throwable ignored) {
                 // 适配器没有该方法时忽略。
             }
@@ -569,7 +569,7 @@ public final class AccountLimitHook {
 
     private static String accountUid(Object account) {
         try {
-            Object uid = XposedHelpers.callMethod(account, "getUserId");
+            Object uid = Members.callMethod(account, "getUserId");
             return uid == null ? "" : String.valueOf(uid);
         } catch (Throwable ignored) {
             return "";
@@ -645,7 +645,7 @@ public final class AccountLimitHook {
                         && method.getReturnType() != Integer.class)) {
                     continue;
                 }
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isAccountListProtected()) {
@@ -703,7 +703,7 @@ public final class AccountLimitHook {
         }
         try {
             Method run = task.getDeclaredMethod("run");
-            XpCompatEngine.hookMethod(run, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(run, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isAccountListProtected()) {
@@ -728,7 +728,7 @@ public final class AccountLimitHook {
             if (!name.equals(method.getName()) || method.getParameterTypes().length != 0) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isAccountListProtected()) {
@@ -777,7 +777,7 @@ public final class AccountLimitHook {
                     && parameters.length == 2
                     && activityClass.isAssignableFrom(parameters[0])
                     && List.class.isAssignableFrom(parameters[1])) {
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isAccountListProtected()
@@ -801,7 +801,7 @@ public final class AccountLimitHook {
                     && "processAccountList".equals(method.getName())
                     && parameters.length == 1
                     && List.class.isAssignableFrom(parameters[0])) {
-                XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+                XpCompatEngine.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         if (!FeatureFlagStore.isAccountListProtected()
@@ -835,7 +835,7 @@ public final class AccountLimitHook {
                     || !List.class.isAssignableFrom(method.getReturnType())) {
                 continue;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!FeatureFlagStore.isAccountListProtected()) {
@@ -857,7 +857,7 @@ public final class AccountLimitHook {
 
     /** 仅识别到账号列表时接管；识别失败走原方法，避免账号页空白。 */
     private static void hookGetCount(Method method) {
-        XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+        XpCompatEngine.hookMethod(method, new Interceptor() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (!FeatureFlagStore.isAccountListProtected()) {
@@ -880,7 +880,7 @@ public final class AccountLimitHook {
             if (Modifier.isStatic(method.getModifiers())) {
                 return;
             }
-            XpCompatEngine.hookMethod(method, new XC_MethodHook() {
+            XpCompatEngine.hookMethod(method, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (FeatureFlagStore.isAccountListProtected()) {
@@ -1036,7 +1036,7 @@ public final class AccountLimitHook {
 
     private static Class<?> findClassQuietly(String className, ClassLoader classLoader) {
         try {
-            return XposedHelpers.findClass(className, classLoader);
+            return Members.findClass(className, classLoader);
         } catch (Throwable ignored) {
             return null;
         }

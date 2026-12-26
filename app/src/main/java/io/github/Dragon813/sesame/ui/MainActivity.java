@@ -72,6 +72,7 @@ import io.github.Dragon813.sesame.util.idMap.UserIdMap;
 public class MainActivity extends BaseActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ReloadMenu reloadMenu = new ReloadMenu(this);
 
     private boolean hasPermissions = false;
 
@@ -426,6 +427,7 @@ public class MainActivity extends BaseActivity {
         menu.add(0, 10, 14, R.string.hide_the_application_icon).setCheckable(true).setChecked(state > PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
         menu.add(0, 11, 15, R.string.language_simplified_chinese).setCheckable(true).setChecked(AppConfig.INSTANCE.getLanguageSimplifiedChinese());
         menu.add(0, 12, 16, R.string.settings);
+        menu.add(0, 17, 17, R.string.reload_module);
         return super.onCreateOptionsMenu(menu);
     }
 
@@ -552,6 +554,10 @@ public class MainActivity extends BaseActivity {
                 infoIt.putExtra("autoScrollToBottom", true);
                 startActivity(infoIt);
                 break;
+
+            case 17:
+                reloadMenu.open();
+                return true;
         }
         return super.onOptionsItemSelected(item);
     }
@@ -739,6 +745,12 @@ public class MainActivity extends BaseActivity {
         String userId = userEntity.getUserId();
         String title = getString(R.string.friend_watch) + "-" + userEntity.getShowName();
         ListDialog.show(this, title, FriendWatch.getList(userId), SelectModelFieldFunc.newMapInstance(), false, ListDialog.ListType.SHOW);
+    }
+
+    @Override
+    protected void onStop() {
+        reloadMenu.close();
+        super.onStop();
     }
 
     @Override

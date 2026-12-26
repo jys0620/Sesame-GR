@@ -14,6 +14,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import io.github.Dragon813.sesame.util.FileUtil;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;
@@ -91,6 +92,10 @@ public final class DdAccountSwitchController {
     private DdAccountSwitchController() {
     }
 
+    static boolean isSwitchPending() {
+        return switching || paused || awaitingResume || scheduledSwitchAt > 0L;
+    }
+
     public static void configure(Host newHost) {
         synchronized (LOCK) {
             host = newHost;
@@ -105,10 +110,13 @@ public final class DdAccountSwitchController {
             }
             if (scheduler == null) {
                 scheduler = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("dd-switch-tick"));
-                scheduler.scheduleWithFixedDelay(DdAccountSwitchController::tick, 2, 1, TimeUnit.SECONDS);
+                Lifetime.onClose(scheduler::shutdownNow);
+                scheduler.scheduleWithFixedDelay(() -> DdWork.tick(DdAccountSwitchController::tick),
+                        2, 1, TimeUnit.SECONDS);
             }
             if (switchExecutor == null) {
                 switchExecutor = Executors.newSingleThreadExecutor(new DaemonThreadFactory("dd-switch-exec"));
+                Lifetime.onClose(switchExecutor::shutdownNow);
             }
         }
     }
@@ -191,7 +199,7 @@ public final class DdAccountSwitchController {
                 paused = true;
                 switching = true;
                 try {
-                    switchExecutor.execute(DdAccountSwitchController::switchToHoldAndRun);
+                    DdWork.execute(switchExecutor, DdAccountSwitchController::switchToHoldAndRun);
                 } catch (Throwable t) {
                     Log.printStackTrace(t);
                     switching = false;
@@ -216,7 +224,7 @@ public final class DdAccountSwitchController {
                         switching = true;
                         final String finalTarget = targetUid;
                         try {
-                            switchExecutor.execute(() -> resumeSwitch(finalTarget));
+                            DdWork.execute(switchExecutor, () -> resumeSwitch(finalTarget));
                             return;
                         } catch (Throwable t) {
                             Log.printStackTrace(t);
@@ -281,7 +289,7 @@ public final class DdAccountSwitchController {
             intervalWaitLogged = false;
             switching = true;
             try {
-                switchExecutor.execute(DdAccountSwitchController::doSwitch);
+                DdWork.execute(switchExecutor, DdAccountSwitchController::doSwitch);
             } catch (Throwable t) {
                 Log.printStackTrace(t);
                 switching = false;

@@ -1,6 +1,6 @@
 package io.github.Dragon813.sesame.rpc.bridge;
 
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.entity.RpcEntity;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.model.normal.base.BaseModel;
@@ -42,13 +42,13 @@ public class NewRpcBridge implements RpcBridge {
     public void load() throws Exception {
         loader = ApplicationHook.getClassLoader();
         try {
-            Object service = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.alipay.mobile.nebulacore.Nebula", loader), "getService");
-            Object extensionManager = XposedHelpers.callMethod(service, "getExtensionManager");
+            Object service = Members.callStaticMethod(Members.findClass("com.alipay.mobile.nebulacore.Nebula", loader), "getService");
+            Object extensionManager = Members.callMethod(service, "getExtensionManager");
             Method getExtensionByName = extensionManager.getClass().getDeclaredMethod("createExtensionInstance", Class.class);
             getExtensionByName.setAccessible(true);
             newRpcInstance = getExtensionByName.invoke(null, loader.loadClass("com.alibaba.ariver.commonability.network.rpc.RpcBridgeExtension"));
             if (newRpcInstance == null) {
-                Object nodeExtensionMap = XposedHelpers.callMethod(extensionManager, "getNodeExtensionMap");
+                Object nodeExtensionMap = Members.callMethod(extensionManager, "getNodeExtensionMap");
                 if (nodeExtensionMap != null) {
                     @SuppressWarnings("unchecked")
                     Map<Object, Map<String, Object>> map = (Map<Object, Map<String, Object>>) nodeExtensionMap;
@@ -137,7 +137,7 @@ public class NewRpcBridge implements RpcBridge {
                         public Object invoke(Object proxy, Method innerMethod, Object[] args) {
                             if (args != null && args.length == 1 && "sendJSONResponse".equals(innerMethod.getName())) {
                                 try {
-                                    result[0] = (String) XposedHelpers.callMethod(args[0], "toJSONString");
+                                    result[0] = (String) Members.callMethod(args[0], "toJSONString");
                                 } catch (Throwable ignored) {
                                 }
                             }
@@ -174,9 +174,9 @@ public class NewRpcBridge implements RpcBridge {
                                     if (args.length == 1 && "sendJSONResponse".equals(innerMethod.getName())) {
                                         try {
                                             Object obj = args[0];
-                                            rpcEntity.setResponseObject(obj, (String) XposedHelpers.callMethod(obj, "toJSONString"));
-                                            if (!(Boolean) XposedHelpers.callMethod(obj, "containsKey", "success")
-                                                    && !(Boolean) XposedHelpers.callMethod(obj, "containsKey", "isSuccess")) {
+                                            rpcEntity.setResponseObject(obj, (String) Members.callMethod(obj, "toJSONString"));
+                                            if (!(Boolean) Members.callMethod(obj, "containsKey", "success")
+                                                    && !(Boolean) Members.callMethod(obj, "containsKey", "isSuccess")) {
                                                 rpcEntity.setError();
                                                 // 已知良性响应不记错误日志
                                                 if (!isSilencedRpcError(rpcEntity.getRequestMethod())) {
@@ -200,7 +200,7 @@ public class NewRpcBridge implements RpcBridge {
                         return rpcEntity;
                     }
                     try {
-                        String errorCode = (String) XposedHelpers.callMethod(rpcEntity.getResponseObject(), "getString", "error");
+                        String errorCode = (String) Members.callMethod(rpcEntity.getResponseObject(), "getString", "error");
                         if ("2000".equals(errorCode)) {
                             if (!ApplicationHook.isOffline()) {
                                 ApplicationHook.setOffline(true);
@@ -275,10 +275,10 @@ public class NewRpcBridge implements RpcBridge {
                                             try {
                                                 synchronized (rpcEntity) {
                                                     Object obj = innerArgs[0];
-                                                    String result = (String) XposedHelpers.callMethod(obj, "toJSONString");
+                                                    String result = (String) Members.callMethod(obj, "toJSONString");
                                                     rpcEntity.setResponseObject(obj, result);
-                                                    if (!(Boolean) XposedHelpers.callMethod(obj, "containsKey", "success")
-                                                            && !(Boolean) XposedHelpers.callMethod(obj, "containsKey", "isSuccess")) {
+                                                    if (!(Boolean) Members.callMethod(obj, "containsKey", "success")
+                                                            && !(Boolean) Members.callMethod(obj, "containsKey", "isSuccess")) {
                                                         rpcEntity.setError();
                                                         // 已知良性响应不记错误日志
                                                         if (!isSilencedRpcError(rpcEntity.getRequestMethod())) {
@@ -315,7 +315,7 @@ public class NewRpcBridge implements RpcBridge {
                         return rpcEntity;
                     }
                     try {
-                        String errorCode = (String) XposedHelpers.callMethod(rpcEntity.getResponseObject(), "getString", "error");
+                        String errorCode = (String) Members.callMethod(rpcEntity.getResponseObject(), "getString", "error");
                         if ("2000".equals(errorCode)) {
                             if (!ApplicationHook.isOffline()) {
                                 ApplicationHook.setOffline(true);

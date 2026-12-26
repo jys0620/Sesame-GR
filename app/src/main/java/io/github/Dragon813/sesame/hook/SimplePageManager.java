@@ -1,5 +1,8 @@
 package io.github.Dragon813.sesame.hook;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
@@ -18,8 +21,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
 
 /**
  * A simplified PageManager - only keeps Activity monitoring and Dialog tracking.
@@ -36,6 +37,10 @@ public class SimplePageManager {
     
     // 主线程 Handler（复用项目原生调度方式，替代协程 Dispatchers.Main）
     public static final Handler handler = new Handler(Looper.getMainLooper());
+
+    static {
+        Lifetime.onClose(() -> handler.removeCallbacksAndMessages(null));
+    }
     
     private static int taskDuration = 500;
     // 加 volatile 保证多线程可见性（参考 BaseTask.java 并发设计）
@@ -178,7 +183,7 @@ public class SimplePageManager {
                     Application.class,
                     "dispatchActivityResumed",
                     Activity.class,
-                    new XC_MethodHook() {
+                    new Interceptor() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {
                             topActivity = (Activity) param.args[0];
@@ -233,7 +238,7 @@ public class SimplePageManager {
                     "android.app.Dialog",
                     getClassLoader(),
                     parameterTypes,
-                    new XC_MethodHook() {
+                    new Interceptor() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
                             Dialog dialog = (Dialog) param.thisObject;
@@ -265,14 +270,14 @@ public class SimplePageManager {
         
         // Hook 支付宝验证码对话框
         try {
-            Class<?> captchaDialogClass = XposedHelpers.findClass(
+            Class<?> captchaDialogClass = Members.findClass(
                     "com.alipay.rdssecuritysdk.v3.captcha.view.CaptchaDialog",
                     getClassLoader()
             );
             CompatHelpers.findAndHookMethod(
                     captchaDialogClass,
                     "show",
-                    new XC_MethodHook() {
+                    new Interceptor() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
                             Dialog dialog = (Dialog) param.thisObject;

@@ -5,9 +5,9 @@ import java.lang.reflect.Method;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 
 /**
@@ -66,7 +66,7 @@ public final class DdAccountLimitHook {
      * 时错过 data source 挂载。</p>
      */
     private static void hookPresenterDiscovery() {
-        Class<?> presenterClass = XposedHelpers.findClassIfExists(PRESENTER_CLASS, classLoader);
+        Class<?> presenterClass = Members.findClassIfExists(PRESENTER_CLASS, classLoader);
         if (presenterClass == null) {
             return;
         }
@@ -76,7 +76,7 @@ public final class DdAccountLimitHook {
 
     private static void hookPresenterMethod(Class<?> presenterClass, String methodName) {
         try {
-            XposedHelpers.findAndHookMethod(presenterClass, methodName, new XC_MethodHook() {
+            Callbacks.findAndHookMethod(presenterClass, methodName, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     discoverDataSourceFromPresenter(param.thisObject, methodName);
@@ -92,7 +92,7 @@ public final class DdAccountLimitHook {
             return;
         }
         try {
-            Class<?> dsInterface = XposedHelpers.findClassIfExists(DATA_SOURCE_INTERFACE, classLoader);
+            Class<?> dsInterface = Members.findClassIfExists(DATA_SOURCE_INTERFACE, classLoader);
             for (Field field : presenter.getClass().getDeclaredFields()) {
                 field.setAccessible(true);
                 Object val = field.get(presenter);
@@ -125,13 +125,13 @@ public final class DdAccountLimitHook {
         if (className == null || className.isEmpty() || !HOOKED_DATA_SOURCES.add(className)) {
             return;
         }
-        Class<?> dsClass = XposedHelpers.findClassIfExists(className, classLoader);
+        Class<?> dsClass = Members.findClassIfExists(className, classLoader);
         if (dsClass == null) {
             return;
         }
         try {
             Method target = dsClass.getDeclaredMethod("getRecordsByGroupId", String.class, int.class);
-            XposedBridge.hookMethod(target, new XC_MethodHook() {
+            Callbacks.hookMethod(target, new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!DdAccountSwitchConfig.isUnlockAccountLimitEnabled()) {
@@ -154,14 +154,14 @@ public final class DdAccountLimitHook {
 
     /** 保留 SwitchAccountActivity 底部「添加/登录其他账号」入口。 */
     private static void hookAdapterFooter() {
-        Class<?> adapterClass = XposedHelpers.findClassIfExists(ADAPTER_CLASS, classLoader);
-        Class<?> baseClass = XposedHelpers.findClassIfExists(BASE_ADAPTER_CLASS, classLoader);
+        Class<?> adapterClass = Members.findClassIfExists(ADAPTER_CLASS, classLoader);
+        Class<?> baseClass = Members.findClassIfExists(BASE_ADAPTER_CLASS, classLoader);
         if (adapterClass == null || baseClass == null) {
             DdRuntime.log(TAG, "未找到 SwitchRecyclerAdapter 或基类，跳过添加入口 Hook");
             return;
         }
         try {
-            XposedHelpers.findAndHookMethod(adapterClass, "t", new XC_MethodHook() {
+            Callbacks.findAndHookMethod(adapterClass, "t", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (DdAccountSwitchConfig.isUnlockAccountLimitEnabled()) {
@@ -174,7 +174,7 @@ public final class DdAccountLimitHook {
                     IN_FOOTER_REFRESH.set(Boolean.FALSE);
                 }
             });
-            XposedHelpers.findAndHookMethod(baseClass, "g", new XC_MethodHook() {
+            Callbacks.findAndHookMethod(baseClass, "g", new Interceptor() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (Boolean.TRUE.equals(IN_FOOTER_REFRESH.get())

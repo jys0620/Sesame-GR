@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.task.friend;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.entity.FriendCleanupPending;
 import io.github.Dragon813.sesame.entity.FriendWatch;
 import io.github.Dragon813.sesame.entity.UserEntity;
@@ -458,25 +458,25 @@ public final class FriendCleanup {
                 Log.forest("好友清理⚠️删除失败[" + candidate.name + "]：RpcService 不可用");
                 return false;
             }
-            Class<?> manageClass = XposedHelpers.findClass(
+            Class<?> manageClass = Members.findClass(
                     "com.alipay.mobilerelation.rpc.MobileRelationManageService", classLoader);
-            Object manageService = XposedHelpers.callMethod(rpcService, "getRpcProxy", manageClass);
+            Object manageService = Members.callMethod(rpcService, "getRpcProxy", manageClass);
 
-            Class<?> reqClass = XposedHelpers.findClass(
+            Class<?> reqClass = Members.findClass(
                     "com.alipay.mobilerelation.biz.shared.req.HandleRelationReq", classLoader);
-            Object req = XposedHelpers.newInstance(reqClass);
-            XposedHelpers.setObjectField(req, "targetUserId", candidate.userId);
-            XposedHelpers.setObjectField(req, "bizType", "2");
+            Object req = Members.newInstance(reqClass);
+            Members.setObjectField(req, "targetUserId", candidate.userId);
+            Members.setObjectField(req, "bizType", "2");
             if (!StringUtil.isEmpty(candidate.account)) {
-                XposedHelpers.setObjectField(req, "alipayAccount", candidate.account);
+                Members.setObjectField(req, "alipayAccount", candidate.account);
             }
 
-            Object result = XposedHelpers.callMethod(manageService, "handleRelation", req);
+            Object result = Members.callMethod(manageService, "handleRelation", req);
             if (result == null) {
                 Log.forest("好友清理⚠️删除失败[" + candidate.name + "]：返回为空");
                 return false;
             }
-            Object codeObj = XposedHelpers.getObjectField(result, "resultCode");
+            Object codeObj = Members.getObjectField(result, "resultCode");
             int resultCode = codeObj instanceof Number ? ((Number) codeObj).intValue() : -1;
             if (resultCode == RESULT_SUCCESS) {
                 removeLocalFriend(candidate.userId);
@@ -484,7 +484,7 @@ public final class FriendCleanup {
             }
             String desc = "";
             try {
-                Object descObj = XposedHelpers.getObjectField(result, "resultDesc");
+                Object descObj = Members.getObjectField(result, "resultDesc");
                 if (descObj != null) {
                     desc = String.valueOf(descObj);
                 }
@@ -507,19 +507,19 @@ public final class FriendCleanup {
     private static void removeLocalFriend(String userId) {
         try {
             ClassLoader classLoader = ApplicationHook.getClassLoader();
-            Class<?> cacheClass = XposedHelpers.findClass(
+            Class<?> cacheClass = Members.findClass(
                     "com.alipay.mobile.socialcommonsdk.bizdata.UserIndependentCache", classLoader);
-            Class<?> daoClass = XposedHelpers.findClass(
+            Class<?> daoClass = Members.findClass(
                     "com.alipay.mobile.socialcommonsdk.bizdata.contact.data.AliAccountDaoOp", classLoader);
             Object dao;
             try {
-                dao = XposedHelpers.callStaticMethod(cacheClass, "getCacheObj",
+                dao = Members.callStaticMethod(cacheClass, "getCacheObj",
                         UserIdMap.getCurrentUid(), daoClass);
             }
             catch (Throwable ignored) {
-                dao = XposedHelpers.callStaticMethod(cacheClass, "getCacheObj", daoClass);
+                dao = Members.callStaticMethod(cacheClass, "getCacheObj", daoClass);
             }
-            XposedHelpers.callMethod(dao, "deleteAccountById", userId);
+            Members.callMethod(dao, "deleteAccountById", userId);
         }
         catch (Throwable t) {
             Log.i(TAG, "removeLocalFriend err: " + userId);

@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.task.antForest;
 
+import io.github.Dragon813.sesame.bridge.Lifetime;
 import android.annotation.SuppressLint;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,10 @@ public class WhackMole {
             new LinkedBlockingQueue<>(),
             r -> new Thread(r, "WhackMole-Worker")
     );
+
+    static {
+        Lifetime.onClose(EXECUTOR::shutdownNow);
+    }
     private static final AtomicLong startTime = new AtomicLong(0);
     private static volatile boolean isRunning = false;
     

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reload_module">热重载</string>
+    <string name="reload_pick">选择热重载进程</string>
+    <string name="reload_item">%1$s\nPID %2$d · %3$s</string>
+    <string name="reload_current">已是最新</string>
+    <string name="reload_stale">有可用更新</string>
+    <string name="reload_last_failed">上次重载失败</string>
+    <string name="reload_in_progress">正在重载</string>
+    <string name="reload_send">重载</string>
+    <string name="reload_confirm">在 %1$s（PID %2$d）中加载已安装的模块版本？如果进程仍有任务在执行或等待，模块可能会拒绝本次请求。</string>
+    <string name="reload_service">未连接到 Xposed 服务。请在支持 API 102 的框架中启用本模块，再重试。</string>
+    <string name="reload_old_api">当前框架服务版本过低，热重载需要 Xposed 服务 API 102 或更高版本。</string>
+    <string name="reload_no_targets">暂无已加载模块的可用进程。请检查作用域并重新打开支付宝或钉钉。</string>
+    <string name="reload_waiting">正在等待框架完成热重载…</string>
+    <string name="reload_success">模块热重载成功。</string>
+    <string name="reload_refused">当前模块未接受热重载。请在任务空闲时重试，或重启目标应用。</string>
+    <string name="reload_unsupported">框架没有可加载的兼容更新。如有需要，请重启目标应用。</string>
+    <string name="reload_died">所选进程已退出。请重新打开目标应用后重试。</string>
+    <string name="reload_failed">热重载失败。%1$s</string>
+    <string name="reload_error">框架通信异常或目标进程已变化。请重新打开热重载菜单再试。</string>
+    <string name="reload_timeout">尚未收到框架回复。请重新打开菜单查看进程状态。</string>
+</resources>

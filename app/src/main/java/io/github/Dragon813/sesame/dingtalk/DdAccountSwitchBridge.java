@@ -25,8 +25,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Members;
 import io.github.Dragon813.sesame.util.Log;
 import io.github.Dragon813.sesame.util.StringUtil;
 
@@ -67,6 +68,11 @@ public final class DdAccountSwitchBridge {
     private DdAccountSwitchBridge() {
     }
 
+    static boolean isSwitchPending() {
+        return (pendingSyncOnly || !StringUtil.isEmpty(pendingSwitchUid))
+                && System.currentTimeMillis() - pendingSwitchAt <= PENDING_TIMEOUT_MILLIS;
+    }
+
     public static synchronized void install(ClassLoader loader, Context context, DdHostAdapter adapter) {
         if (installed || loader == null) {
             return;
@@ -79,13 +85,13 @@ public final class DdAccountSwitchBridge {
     }
 
     private static void hookSwitchAccountActivity() {
-        Class<?> actClass = XposedHelpers.findClassIfExists(SWITCH_ACTIVITY_CLASS, classLoader);
+        Class<?> actClass = Members.findClassIfExists(SWITCH_ACTIVITY_CLASS, classLoader);
         if (actClass == null) {
             DdRuntime.log(TAG, "未找到 " + SWITCH_ACTIVITY_CLASS + "，切号桥接未挂载");
             return;
         }
         try {
-            XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() {
+            Callbacks.findAndHookMethod(Activity.class, "onResume", new Interceptor() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!(param.thisObject instanceof Activity)) {
@@ -145,7 +151,7 @@ public final class DdAccountSwitchBridge {
             return;
         }
         long delay = attempt == 0 ? 350L : 500L;
-        handler.postDelayed(() -> {
+        DdWork.postDelayed(handler, () -> {
             if (activity.isFinishing() || activity.isDestroyed()) {
                 return;
             }
@@ -400,7 +406,7 @@ public final class DdAccountSwitchBridge {
             final RecordEntry finalMatched = matched;
             final boolean[] invoked = new boolean[]{false};
             final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-            new Handler(Looper.getMainLooper()).post(() -> {
+            DdWork.post(() -> {
                 try {
                     invoked[0] = invokeSwitchAccount(finalPresenter, finalMatched.loginRecord);
                 } finally {
@@ -423,7 +429,7 @@ public final class DdAccountSwitchBridge {
     }
 
     private static Object createHeadlessPresenter() {
-        Class<?> presenterClass = XposedHelpers.findClassIfExists(SWITCH_PRESENTER_CLASS, classLoader);
+        Class<?> presenterClass = Members.findClassIfExists(SWITCH_PRESENTER_CLASS, classLoader);
         if (presenterClass == null) {
             DdRuntime.log(TAG, "未找到后台切号类 " + SWITCH_PRESENTER_CLASS);
             return null;
@@ -524,7 +530,7 @@ public final class DdAccountSwitchBridge {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             createTask.run();
         } else {
-            new Handler(Looper.getMainLooper()).post(createTask);
+            DdWork.post(createTask);
             try {
                 latch.await(3, java.util.concurrent.TimeUnit.SECONDS);
             } catch (InterruptedException e) {
@@ -715,7 +721,7 @@ public final class DdAccountSwitchBridge {
             return;
         }
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        new Handler(Looper.getMainLooper()).post(() -> {
+        DdWork.post(() -> {
             try {
                 invokeNoArgIfPresent(presenter, "getLoginRecordList");
             } finally {
@@ -757,7 +763,7 @@ public final class DdAccountSwitchBridge {
                 intent.putExtra(EXTRA_SYNC_ONLY, true);
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            new Handler(Looper.getMainLooper()).post(() -> {
+            DdWork.post(() -> {
                 try {
                     appContext.startActivity(intent);
                 } catch (Throwable t) {

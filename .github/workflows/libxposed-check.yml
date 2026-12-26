@@ -1,0 +1,59 @@
+name: libxposed API 102
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check Android SDK
+        shell: bash
+        run: |
+          if [[ ! -s "$ANDROID_HOME/platforms/android-37.0/android.jar" ||
+                ! -s "$ANDROID_HOME/platforms/android-34/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
+            sdkmanager --install "platforms;android-37.0" "platforms;android-34" "build-tools;36.0.0"
+          fi
+
+      - name: Build Normal and Compatible (unsigned)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleRelease -Pversion=2.1.5-api102
+
+      - name: Run JVM tests against the resolved libxposed API
+        shell: bash
+        run: |
+          set -euo pipefail
+          tests="$RUNNER_TEMP/bridge-tests"
+          mkdir -p "$tests"
+          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
+          aar=("$cache/io.github.libxposed/api/102.0.0"/*/api-102.0.0.aar)
+          unzip -p "${aar[0]}" classes.jar > "$tests/api.jar"
+          cp="$tests/api.jar:$ANDROID_HOME/platforms/android-37.0/android.jar"
+          src=app/src/main/java/io/github/Dragon813/sesame/bridge
+          javac --release 8 -encoding UTF-8 -cp "$cp" -d "$tests" \
+            "$src"/{Callbacks,Interceptor,Members,Lifetime}.java \
+            tools/tests/{MembersTest,CallbacksTest,LifetimeTest}.java
+          java -ea -cp "$tests:$cp" MembersTest
+          java -ea -cp "$tests:$cp" io.github.Dragon813.sesame.bridge.CallbacksTest
+          java -ea -cp "$tests:$cp" io.github.Dragon813.sesame.bridge.LifetimeTest
+
+      - name: Verify both APKs
+        run: python3 tools/verify-module.py

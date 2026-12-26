@@ -1,5 +1,6 @@
 package io.github.Dragon813.sesame.model.task.antForest;
 
+import io.github.Dragon813.sesame.bridge.Members;
 import static io.github.Dragon813.sesame.model.normal.base.BaseModel.taskRpcRequest;
 
 import org.json.JSONArray;
@@ -36,7 +37,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.data.ConfigV2;
 import io.github.Dragon813.sesame.data.ModelFields;
 import io.github.Dragon813.sesame.data.ModelGroup;
@@ -2014,7 +2014,7 @@ public class AntForestV2 extends ModelTask {
                     delayTimeMath.nextInteger((int) (spendTime / 3));
                 }
                 if (rpcEntity.getHasError()) {
-                    String errorCode = (String) XposedHelpers.callMethod(rpcEntity.getResponseObject(), "getString", "error");
+                    String errorCode = (String) Members.callMethod(rpcEntity.getResponseObject(), "getString", "error");
                     if (Objects.equals("1004", errorCode)) {
                         if (BaseModel.getWaitWhenException().getValue() > 0) {
                             long waitTime = System.currentTimeMillis() + BaseModel.getWaitWhenException().getValue();

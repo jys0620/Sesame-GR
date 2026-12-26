@@ -4,9 +4,9 @@ import android.content.BroadcastReceiver;
 
 import java.lang.reflect.Method;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Interceptor;
+import io.github.Dragon813.sesame.bridge.Members;
 
 /**
  * 保活第三道防线: 在宿主进程内伪装“前台/用户可感知”状态。
@@ -92,7 +92,7 @@ public final class DdKeepAliveHook {
                 continue;
             }
             try {
-                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                Callbacks.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         param.setResult(result);
@@ -122,7 +122,7 @@ public final class DdKeepAliveHook {
                 continue;
             }
             try {
-                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                Callbacks.hookMethod(method, new Interceptor() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         param.setResult(defaultValue(method.getReturnType()));
@@ -189,7 +189,7 @@ public final class DdKeepAliveHook {
 
     private static Class<?> findClass(ClassLoader loader, String name) {
         try {
-            return XposedHelpers.findClassIfExists(name, loader);
+            return Members.findClassIfExists(name, loader);
         } catch (Throwable t) {
             return null;
         }

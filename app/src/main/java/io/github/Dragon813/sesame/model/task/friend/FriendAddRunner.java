@@ -1,5 +1,8 @@
 package io.github.Dragon813.sesame.model.task.friend;
 
+import io.github.Dragon813.sesame.bridge.Callbacks;
+import io.github.Dragon813.sesame.bridge.Members;
+import io.github.Dragon813.sesame.bridge.Interceptor;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -14,9 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.model.task.antFarm.AntFarmRpcCall;
 import io.github.Dragon813.sesame.model.task.antForest.AntForestRpcCall;
@@ -178,7 +178,7 @@ public final class FriendAddRunner {
             if (classLoader == null) {
                 return;
             }
-            Class<?> c = XposedHelpers.findClassIfExists(RPC_INVOKER_CLASS, classLoader);
+            Class<?> c = Members.findClassIfExists(RPC_INVOKER_CLASS, classLoader);
             if (c == null) {
                 // 类还没被加载，保留未完成标记，等下次重试
                 return;
@@ -191,7 +191,7 @@ public final class FriendAddRunner {
                 }
                 try {
                     m.setAccessible(true);
-                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    Callbacks.hookMethod(m, new Interceptor() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam p) {
                             try {
@@ -329,7 +329,7 @@ public final class FriendAddRunner {
         Set<String> printed = new LinkedHashSet<>(java.util.Arrays.asList(REQ_FIELDS));
         for (String field : REQ_FIELDS) {
             try {
-                Object v = XposedHelpers.getObjectField(req, field);
+                Object v = Members.getObjectField(req, field);
                 sb.append("\n  ").append(field).append(" = ").append(v);
             }
             catch (Throwable ignored) {
@@ -866,18 +866,18 @@ public final class FriendAddRunner {
             if (rpcService == null) {
                 return null;
             }
-            Class<?> serviceClass = XposedHelpers.findClass(
+            Class<?> serviceClass = Members.findClass(
                     "com.alipay.mobilerelation.rpc.MobileRelationQueryService", cl);
-            Object service = XposedHelpers.callMethod(rpcService, "getRpcProxy", serviceClass);
+            Object service = Members.callMethod(rpcService, "getRpcProxy", serviceClass);
 
             // 首选：支付宝资料页同款接口 alipay.mobile.relation.getProfileV2，
             // 返回 ProfileResult.baseInfo，里面 realNameStatus 就是页面上的"已认证/未认证"。
             Object baseInfo = null;
             try {
-                Class<?> socialClass = XposedHelpers.findClassIfExists(
+                Class<?> socialClass = Members.findClassIfExists(
                         "com.alipay.mobilerelation.rpc.ScocialInfoQueryRpc", cl);
                 if (socialClass != null) {
-                    Object social = XposedHelpers.callMethod(rpcService, "getRpcProxy", socialClass);
+                    Object social = Members.callMethod(rpcService, "getRpcProxy", socialClass);
                     StringBuilder ms = new StringBuilder();
                     try {
                         for (java.lang.reflect.Method m : social.getClass().getMethods()) {
@@ -889,22 +889,22 @@ public final class FriendAddRunner {
                     catch (Throwable ignored) {
                     }
                     Log.i("probeProfileV2 proxy=" + social.getClass().getName() + " methods=" + ms);
-                    Class<?> v2ReqClass = XposedHelpers.findClass(
+                    Class<?> v2ReqClass = Members.findClass(
                             "com.alipay.mobilerelation.rpc.protobuf.profilemessage.Request", cl);
-                    Object v2Req = XposedHelpers.newInstance(v2ReqClass);
-                    XposedHelpers.setObjectField(v2Req, "targetUserId", userId);
+                    Object v2Req = Members.newInstance(v2ReqClass);
+                    Members.setObjectField(v2Req, "targetUserId", userId);
                     if (!StringUtil.isEmpty(alipayAccount)) {
-                        XposedHelpers.setObjectField(v2Req, "alipayAccount", alipayAccount);
+                        Members.setObjectField(v2Req, "alipayAccount", alipayAccount);
                     }
-                    Object v2Result = XposedHelpers.callMethod(social, "getProfileV2", v2Req);
-                    Object bi = v2Result == null ? null : XposedHelpers.getObjectField(v2Result, "baseInfo");
+                    Object v2Result = Members.callMethod(social, "getProfileV2", v2Req);
+                    Object bi = v2Result == null ? null : Members.getObjectField(v2Result, "baseInfo");
                     Log.i("probeProfileV2 userId=" + userId
                             + " result=" + (v2Result == null ? "null" : v2Result.getClass().getSimpleName())
                             + " baseInfo=" + (bi == null ? "null" : "ok")
-                            + (bi == null ? "" : (" status=" + str(XposedHelpers.getObjectField(bi, "realNameStatus"))
-                            + " name=" + str(XposedHelpers.getObjectField(bi, "realName"))
-                            + " avatar=" + (StringUtil.isEmpty(str(XposedHelpers.getObjectField(bi, "headImg"))) ? "no" : "yes")
-                            + " stranger=" + str(XposedHelpers.getObjectField(bi, "stranger")))));
+                            + (bi == null ? "" : (" status=" + str(Members.getObjectField(bi, "realNameStatus"))
+                            + " name=" + str(Members.getObjectField(bi, "realName"))
+                            + " avatar=" + (StringUtil.isEmpty(str(Members.getObjectField(bi, "headImg"))) ? "no" : "yes")
+                            + " stranger=" + str(Members.getObjectField(bi, "stranger")))));
                     if (bi != null) {
                         baseInfo = bi;
                     }
@@ -925,16 +925,16 @@ public final class FriendAddRunner {
             }
             if (baseInfo != null) {
                 ProfileInfo info = new ProfileInfo();
-                info.realFriend = Boolean.TRUE.equals(XposedHelpers.getObjectField(baseInfo, "realFriend"));
-                info.hasAvatar = !StringUtil.isEmpty(str(XposedHelpers.getObjectField(baseInfo, "headImg")));
-                String account = str(XposedHelpers.getObjectField(baseInfo, "alipayAccount"));
+                info.realFriend = Boolean.TRUE.equals(Members.getObjectField(baseInfo, "realFriend"));
+                info.hasAvatar = !StringUtil.isEmpty(str(Members.getObjectField(baseInfo, "headImg")));
+                String account = str(Members.getObjectField(baseInfo, "alipayAccount"));
                 if (!StringUtil.isEmpty(account)) {
                     info.alipayAccount = account;
                 }
-                info.gender = str(XposedHelpers.getObjectField(baseInfo, "gender"));
-                info.nickName = str(XposedHelpers.getObjectField(baseInfo, "nickName"));
+                info.gender = str(Members.getObjectField(baseInfo, "gender"));
+                info.nickName = str(Members.getObjectField(baseInfo, "nickName"));
                 try {
-                    Object ageObj = XposedHelpers.getObjectField(baseInfo, "age");
+                    Object ageObj = Members.getObjectField(baseInfo, "age");
                     if (ageObj != null) {
                         info.age = Integer.parseInt(String.valueOf(ageObj));
                     }
@@ -942,8 +942,8 @@ public final class FriendAddRunner {
                 catch (Throwable ignored) {
                 }
                 info.realNameVerified = isRealNameVerified(
-                        str(XposedHelpers.getObjectField(baseInfo, "realNameStatus")),
-                        str(XposedHelpers.getObjectField(baseInfo, "realName")),
+                        str(Members.getObjectField(baseInfo, "realNameStatus")),
+                        str(Members.getObjectField(baseInfo, "realName")),
                         false);
                 Log.i("资料页命中 userId=" + userId + " 昵称=" + info.nickName
                         + " 性别=" + (StringUtil.isEmpty(info.gender) ? "未公开" : info.gender)
@@ -953,16 +953,16 @@ public final class FriendAddRunner {
                 return info;
             }
 
-            Class<?> reqClass = XposedHelpers.findClass(
+            Class<?> reqClass = Members.findClass(
                     "com.alipay.mobilerelation.rpc.protobuf.SimpleProfileReq", cl);
-            Class<?> recordClass = XposedHelpers.findClass(
+            Class<?> recordClass = Members.findClass(
                     "com.alipay.mobilerelation.rpc.protobuf.ReqRecord", cl);
-            Object req = XposedHelpers.newInstance(reqClass);
-            Object record = XposedHelpers.newInstance(recordClass);
-            XposedHelpers.setObjectField(record, "targetUserId", userId);
-            XposedHelpers.setObjectField(req, "record", record);
-            Object result = XposedHelpers.callMethod(service, "getSimpleProfile", req);
-            Object vo = result == null ? null : XposedHelpers.getObjectField(result, "record");
+            Object req = Members.newInstance(reqClass);
+            Object record = Members.newInstance(recordClass);
+            Members.setObjectField(record, "targetUserId", userId);
+            Members.setObjectField(req, "record", record);
+            Object result = Members.callMethod(service, "getSimpleProfile", req);
+            Object vo = result == null ? null : Members.getObjectField(result, "record");
             Log.i("probeProfile userId=" + userId + " result="
                     + (result == null ? "null" : result.getClass().getSimpleName())
                     + " record=" + (vo == null ? "null" : "ok"));
@@ -970,15 +970,15 @@ public final class FriendAddRunner {
                 return null;
             }
             ProfileInfo info = new ProfileInfo();
-            info.realFriend = Boolean.TRUE.equals(XposedHelpers.getObjectField(vo, "realFriend"));
-            info.hasAvatar = !StringUtil.isEmpty(str(XposedHelpers.getObjectField(vo, "headImg")));
-            String account = str(XposedHelpers.getObjectField(vo, "alipayAccount"));
+            info.realFriend = Boolean.TRUE.equals(Members.getObjectField(vo, "realFriend"));
+            info.hasAvatar = !StringUtil.isEmpty(str(Members.getObjectField(vo, "headImg")));
+            String account = str(Members.getObjectField(vo, "alipayAccount"));
             if (!StringUtil.isEmpty(account)) {
                 info.alipayAccount = account;
             }
             info.realNameVerified = isRealNameVerified(
-                    str(XposedHelpers.getObjectField(vo, "realNameStatus")),
-                    str(XposedHelpers.getObjectField(vo, "realName")),
+                    str(Members.getObjectField(vo, "realNameStatus")),
+                    str(Members.getObjectField(vo, "realName")),
                     false);
             return info;
         }
@@ -1339,8 +1339,8 @@ public final class FriendAddRunner {
                 Log.record("自动加友📱手机号搜索：RpcService 不可用，本轮跳过");
                 return;
             }
-            Object service = XposedHelpers.callMethod(rpcService, "getRpcProxy",
-                    XposedHelpers.findClass("com.alipay.mobilerelation.rpc.MobileRelationManagePBService", classLoader));
+            Object service = Members.callMethod(rpcService, "getRpcProxy",
+                    Members.findClass("com.alipay.mobilerelation.rpc.MobileRelationManagePBService", classLoader));
             int total = 0;
             int hit = 0;
             int miss = 0;
@@ -1394,26 +1394,26 @@ public final class FriendAddRunner {
                                                   String text, String selfId, boolean commonOnly) {
         List<Candidate> out = new ArrayList<>();
         try {
-            Class<?> reqClass = XposedHelpers.findClassIfExists(
+            Class<?> reqClass = Members.findClassIfExists(
                     "com.alipay.mobilerelation.rpc.request.SearchContactReqPB", classLoader);
             if (reqClass == null) {
                 return out;
             }
-            Object req = XposedHelpers.newInstance(reqClass);
-            XposedHelpers.setObjectField(req, "searchString", text);
-            Object result = XposedHelpers.callMethod(service, "searchUser", req);
+            Object req = Members.newInstance(reqClass);
+            Members.setObjectField(req, "searchString", text);
+            Object result = Members.callMethod(service, "searchUser", req);
             if (result == null) {
                 return out;
             }
             int code = intField(result, "resultCode", -1);
             List<Candidate> active = new ArrayList<>();
-            Object listObj = XposedHelpers.getObjectField(result, "searchResultVOList");
+            Object listObj = Members.getObjectField(result, "searchResultVOList");
             if (listObj instanceof List) {
                 for (Object item : (List<?>) listObj) {
                     if (item == null) {
                         continue;
                     }
-                    Object idObj = XposedHelpers.getObjectField(item, "userId");
+                    Object idObj = Members.getObjectField(item, "userId");
                     if (idObj == null) {
                         continue;
                     }
@@ -1426,8 +1426,8 @@ public final class FriendAddRunner {
                         Log.i("手机号搜索命中自己 " + maskPhone(text) + " → " + id + "（跳过）");
                         continue;
                     }
-                    Object accObj = XposedHelpers.getObjectField(item, "userAccount");
-                    Object nameObj = XposedHelpers.getObjectField(item, "showName");
+                    Object accObj = Members.getObjectField(item, "userAccount");
+                    Object nameObj = Members.getObjectField(item, "showName");
                     Candidate c = new Candidate();
                     c.userId = id;
                     c.alipayAccount = accObj == null ? text : String.valueOf(accObj);
@@ -1435,12 +1435,12 @@ public final class FriendAddRunner {
                     c.displayName = StringUtil.isEmpty(showName) || "null".equals(showName)
                             ? maskName(id) : showName;
                     c.sourceLabel = "手机号搜索";
-                    Object avatarObj = XposedHelpers.getObjectField(item, "headUrl");
+                    Object avatarObj = Members.getObjectField(item, "headUrl");
                     if (avatarObj != null) {
                         c.avatarKnown = true;
                         c.avatar = String.valueOf(avatarObj);
                     }
-                    Object realStatus = XposedHelpers.getObjectField(item, "realNameStatus");
+                    Object realStatus = Members.getObjectField(item, "realNameStatus");
                     if (realStatus != null) {
                         c.realNameKnown = true;
                         c.realNameVerified = isRealNameVerified(String.valueOf(realStatus), null, true);
@@ -1518,8 +1518,8 @@ public final class FriendAddRunner {
                 Log.record("自动加友📇通讯录：RpcService 不可用，本轮跳过");
                 return;
             }
-            Object service = XposedHelpers.callMethod(rpcService, "getRpcProxy",
-                    XposedHelpers.findClass("com.alipay.mobilerelation.rpc.MobileRelationManagePBService", classLoader));
+            Object service = Members.callMethod(rpcService, "getRpcProxy",
+                    Members.findClass("com.alipay.mobilerelation.rpc.MobileRelationManagePBService", classLoader));
             int searched = 0;
             int hit = 0;
             int miss = 0;
@@ -2164,22 +2164,22 @@ public final class FriendAddRunner {
             if (rpcService == null) {
                 return AddResult.fail("RpcService 不可用");
             }
-            Class<?> serviceClass = XposedHelpers.findClass(
+            Class<?> serviceClass = Members.findClass(
                     "com.alipay.mobilerelation.rpc.MobileRelationManagePBService", classLoader);
-            Object service = XposedHelpers.callMethod(rpcService, "getRpcProxy", serviceClass);
+            Object service = Members.callMethod(rpcService, "getRpcProxy", serviceClass);
 
-            Class<?> reqClass = XposedHelpers.findClass(
+            Class<?> reqClass = Members.findClass(
                     "com.alipay.mobilerelation.biz.shared.req.AddFriendReqPB", classLoader);
-            Object req = XposedHelpers.newInstance(reqClass);
+            Object req = Members.newInstance(reqClass);
             // 参数按支付宝官方手动加好友的真实报文对齐：
             //   source=by_antforest_stranger_to_profilepage、bizType=9、showRealName=true。
             //   source 是服务端判定「这次加好友是否来自真实业务路径」的关键字段。
             String greeting = buildGreeting(o);
-            XposedHelpers.setObjectField(req, "targetUserId", c.userId);
-            XposedHelpers.setObjectField(req, "source", SOURCE_ANTFOREST_STRANGER);
-            XposedHelpers.setObjectField(req, "bizType", "9");
-            XposedHelpers.setObjectField(req, "message", greeting);
-            XposedHelpers.setObjectField(req, "showRealName", Boolean.TRUE);
+            Members.setObjectField(req, "targetUserId", c.userId);
+            Members.setObjectField(req, "source", SOURCE_ANTFOREST_STRANGER);
+            Members.setObjectField(req, "bizType", "9");
+            Members.setObjectField(req, "message", greeting);
+            Members.setObjectField(req, "showRealName", Boolean.TRUE);
             // 支付宝手动加好友时 alipayAccount 一定有值，而本模块只有 userId。
             // 服务端在缺少账号时会统一回 201「人气太旺啦」，所以先用森林主页/搜索把账号查出来。
             if (StringUtil.isEmpty(c.alipayAccount)) {
@@ -2189,11 +2189,11 @@ public final class FriendAddRunner {
                 c.alipayAccount = queryAccount(service, classLoader, c.userId);
             }
             if (!StringUtil.isEmpty(c.alipayAccount)) {
-                XposedHelpers.setObjectField(req, "alipayAccount", c.alipayAccount);
+                Members.setObjectField(req, "alipayAccount", c.alipayAccount);
             }
             Object extInfo = newExtInfo();
             if (extInfo != null) {
-                XposedHelpers.setObjectField(req, "extInfo", extInfo);
+                Members.setObjectField(req, "extInfo", extInfo);
             }
 
             Log.i("自动加友请求参数 target=" + c.userId
@@ -2201,7 +2201,7 @@ public final class FriendAddRunner {
                     + " message=" + greeting
                     + " extInfo=" + (extInfo != null) + " source=" + SOURCE_ANTFOREST_STRANGER);
 
-            Object result = XposedHelpers.callMethod(service, "addFriendRequest", req);
+            Object result = Members.callMethod(service, "addFriendRequest", req);
             if (result == null) {
                 return AddResult.fail("返回为空");
             }
@@ -2279,21 +2279,21 @@ public final class FriendAddRunner {
      */
     private static String queryAccount(Object service, ClassLoader classLoader, String userId) {
         try {
-            Class<?> reqClass = XposedHelpers.findClassIfExists(
+            Class<?> reqClass = Members.findClassIfExists(
                     "com.alipay.mobilerelation.rpc.request.SearchContactReqPB", classLoader);
             if (reqClass == null) {
                 return null;
             }
-            Object req = XposedHelpers.newInstance(reqClass);
-            XposedHelpers.setObjectField(req, "searchString", userId);
-            Object result = XposedHelpers.callMethod(service, "searchUser", req);
+            Object req = Members.newInstance(reqClass);
+            Members.setObjectField(req, "searchString", userId);
+            Object result = Members.callMethod(service, "searchUser", req);
             if (result == null) {
                 return null;
             }
-            Object success = XposedHelpers.getObjectField(result, "success");
-            Object code = XposedHelpers.getObjectField(result, "resultCode");
-            Object desc = XposedHelpers.getObjectField(result, "resultDesc");
-            Object listObj = XposedHelpers.getObjectField(result, "searchResultVOList");
+            Object success = Members.getObjectField(result, "success");
+            Object code = Members.getObjectField(result, "resultCode");
+            Object desc = Members.getObjectField(result, "resultDesc");
+            Object listObj = Members.getObjectField(result, "searchResultVOList");
             String account = null;
             if (listObj instanceof List) {
                 List<?> list = (List<?>) listObj;
@@ -2301,8 +2301,8 @@ public final class FriendAddRunner {
                     if (item == null) {
                         continue;
                     }
-                    Object id = XposedHelpers.getObjectField(item, "userId");
-                    Object acc = XposedHelpers.getObjectField(item, "userAccount");
+                    Object id = Members.getObjectField(item, "userId");
+                    Object acc = Members.getObjectField(item, "userAccount");
                     if (acc != null && (id == null || userId.equals(String.valueOf(id)))) {
                         account = String.valueOf(acc);
                         break;
@@ -2322,12 +2322,12 @@ public final class FriendAddRunner {
     private static Object newExtInfo() {
         try {
             ClassLoader cl = ApplicationHook.getClassLoader();
-            Class<?> c = XposedHelpers.findClassIfExists(
+            Class<?> c = Members.findClassIfExists(
                     "com.alipay.mobilerelation.biz.shared.resp.MapStringString", cl);
             if (c == null) {
                 return null;
             }
-            return XposedHelpers.newInstance(c);
+            return Members.newInstance(c);
         }
         catch (Throwable ignored) {
             return null;
@@ -2352,7 +2352,7 @@ public final class FriendAddRunner {
 
     private static int intField(Object obj, String name, int def) {
         try {
-            Object v = XposedHelpers.getObjectField(obj, name);
+            Object v = Members.getObjectField(obj, name);
             return v instanceof Number ? ((Number) v).intValue() : def;
         }
         catch (Throwable ignored) {
@@ -2362,7 +2362,7 @@ public final class FriendAddRunner {
 
     private static String stringField(Object obj, String name) {
         try {
-            Object v = XposedHelpers.getObjectField(obj, name);
+            Object v = Members.getObjectField(obj, name);
             return v == null ? "" : String.valueOf(v);
         }
         catch (Throwable ignored) {
@@ -2372,7 +2372,7 @@ public final class FriendAddRunner {
 
     private static Boolean boolField(Object obj, String name) {
         try {
-            Object v = XposedHelpers.getObjectField(obj, name);
+            Object v = Members.getObjectField(obj, name);
             return v instanceof Boolean ? (Boolean) v : null;
         }
         catch (Throwable ignored) {
