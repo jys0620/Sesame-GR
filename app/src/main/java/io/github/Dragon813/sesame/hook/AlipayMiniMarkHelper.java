@@ -145,7 +145,7 @@ public class AlipayMiniMarkHelper {
             return;
         }
         dexScanStarted = true;
-        Lifetime.start("sesame-minimark-scan", () -> {
+        Lifetime.startTask("sesame-minimark-scan", () -> {
             int scanned = 0;
             try {
                 Object pathList = Members.getObjectField(loader, "pathList");

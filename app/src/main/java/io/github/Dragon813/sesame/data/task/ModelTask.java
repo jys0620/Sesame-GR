@@ -163,8 +163,7 @@ public abstract class ModelTask extends Model {
                 return false;
             }
             stopTask();
-            if (Lifetime.isRetired()) return false;
-        if (MAIN_TASK_MAP.containsKey(this)) {
+            if (MAIN_TASK_MAP.containsKey(this)) {
                 // 上一个任务线程还没真正退出，不能重复启动同一个任务
                 return false;
             }
@@ -249,13 +248,25 @@ public abstract class ModelTask extends Model {
         }
     }
 
+    /** 跨代无法安全传递 Runnable。已排定但未到点的子任务也要保留在旧代。 */
+    public static boolean canReload() {
+        if (MAIN_THREAD_POOL.getActiveCount() != 0 || !MAIN_TASK_MAP.isEmpty()) return false;
+        for (Model model : getModelArray()) {
+            if (!(model instanceof ModelTask)) continue;
+            for (ChildModelTask child : ((ModelTask) model).childTaskMap.values()) {
+                if (!Boolean.TRUE.equals(child.getIsCancel())) return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * 当前账号的普通任务是否全部结束。
      * 未来到点的定时子任务不计入（还没开始执行），
      * 已到点或正在运行的子任务计入。
      */
     public static boolean isAllTaskFinished() {
-        if (MAIN_THREAD_POOL.getActiveCount() != 0 || !MAIN_TASK_MAP.isEmpty()) {
+        if (!MAIN_TASK_MAP.isEmpty()) {
             return false;
         }
         long now = System.currentTimeMillis();

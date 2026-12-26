@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /** 每代模块独立管理自己的线程和注销动作。模块 UI 进程也会使用本类。 */
 public final class Lifetime {
@@ -32,10 +33,28 @@ public final class Lifetime {
     }
 
     /** 拒绝请求时旧代保持可用。成功时不再接收新操作。 */
-    public static synchronized boolean freezeIfIdle() {
-        if (retired || active != 0) return false;
+    public static synchronized boolean freezeIfIdle(BooleanSupplier ready) {
+        if (retired || active != 0 || !ready.getAsBoolean()) return false;
         retired = true;
         return true;
+    }
+
+    /** 提交时就登记在途工作，覆盖创建线程到实际开始执行之间的时间。 */
+    public static synchronized boolean startTask(String name, Runnable action) {
+        if (!enter()) return false;
+        try {
+            start(name, () -> {
+                try {
+                    action.run();
+                } finally {
+                    leave();
+                }
+            });
+            return true;
+        } catch (RuntimeException | Error e) {
+            leave();
+            throw e;
+        }
     }
 
     public static synchronized Thread start(String name, Runnable action) {

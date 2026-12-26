@@ -59,7 +59,7 @@ public final class SesameEntry extends XposedModule {
     @Override
     public boolean onHotReloading(HotReloadingParam param) {
         if (loader == null || Lifetime.isRetired()) return false;
-        return onMain(() -> {
+        return onMain(true, () -> {
             // 只传递宿主对象和系统类型，不跨代保存模块实例、任务或回调。
             Context app = ding ? DdHostEntry.currentContext() : ApplicationHook.currentApplication();
             if (app == null || !allowed(app.getPackageName(), process)) return false;
@@ -72,7 +72,8 @@ public final class SesameEntry extends XposedModule {
                 state.put("next", ApplicationHook.nextExecution());
             }
             param.setSavedInstanceState(state);
-            if (!(ding ? DdHostEntry.canReload() : ApplicationHook.freezeIfIdle())) {
+            if (!Lifetime.freezeIfIdle(() ->
+                    ding ? DdHostEntry.canReload() : ApplicationHook.canReload())) {
                 Callbacks.log("Hot reload deferred: host busy");
                 return false;
             }
@@ -101,7 +102,7 @@ public final class SesameEntry extends XposedModule {
                 || !allowed(app.getPackageName(), process)) {
             throw new IllegalStateException("Invalid host state");
         }
-        boolean restored = onMain(() -> {
+        boolean restored = onMain(false, () -> {
             install(app.getPackageName(), host, app, (Service) state.get("service"),
                     state.get("next") instanceof Long ? (long) state.get("next") : 0);
             return true;
@@ -111,7 +112,7 @@ public final class SesameEntry extends XposedModule {
     }
 
     /** 未开始的请求可超时撤销，已开始的清理必须得到确定结果。 */
-    private static boolean onMain(Callable<Boolean> operation) {
+    private static boolean onMain(boolean mayDefer, Callable<Boolean> operation) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             try {
                 return operation.call();
@@ -128,10 +129,10 @@ public final class SesameEntry extends XposedModule {
         try {
             while (true) {
                 try {
-                    return job.get(2, TimeUnit.SECONDS);
+                    return mayDefer ? job.get(2, TimeUnit.SECONDS) : job.get();
                 } catch (TimeoutException | InterruptedException e) {
                     if (e instanceof InterruptedException) interrupted = true;
-                    if (claimed.compareAndSet(false, true)) {
+                    if (mayDefer && claimed.compareAndSet(false, true)) {
                         main.removeCallbacks(job);
                         return false;
                     }

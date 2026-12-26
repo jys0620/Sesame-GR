@@ -260,14 +260,14 @@ public class ApplicationHook {
         return nextExecution;
     }
 
-    public static boolean freezeIfIdle() {
+    public static boolean canReload() {
         if (PuzzleCaptchaSolver.isWorking()) return false;
         if (ClassUtil.PACKAGE_NAME.equals(processName)) {
             Thread task = mainTask == null ? null : mainTask.getThread();
-            if ((task != null && task.isAlive()) || (init && !ModelTask.isAllTaskFinished())
+            if ((task != null && task.isAlive()) || (service != null && !ModelTask.canReload())
                     || !AccountSwitchController.canReload()) return false;
         }
-        return Lifetime.freezeIfIdle();
+        return true;
     }
 
     public static void retire() {
@@ -360,7 +360,6 @@ public class ApplicationHook {
                     @SuppressLint({"WakelockTimeout", "UnsafeDynamicallyLoadedCode"})
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
-                        // 1. 获取目标 Service 实例（appService 是 Service 子类，也是 Context 类型）
                         Service appService = (Service) param.thisObject;
                         if (!ClassUtil.CURRENT_USING_SERVICE.equals(appService.getClass().getCanonicalName())) {
                             return;// 非目标 Service，直接返回，保障只处理支付宝前台服务
@@ -382,9 +381,9 @@ public class ApplicationHook {
                         if (!ClassUtil.CURRENT_USING_SERVICE.equals(service.getClass().getCanonicalName())) {
                             return;
                         }
+                        if (ApplicationHook.service != service) return;
                         Log.record("支付宝前台服务被销毁");
                         NotificationUtil.updateStatusText("支付宝前台服务被销毁");
-                        if (ApplicationHook.service != service) return;
                         destroyHandler(true);
                         ApplicationHook.service = null;
                         init = false;
@@ -485,7 +484,7 @@ public class ApplicationHook {
         try {
             AuthCodeHelper.init(classLoader);
             // 反射调用授权服务可能较慢，放到后台线程，避免阻塞宿主启动/登录
-            runInBackground("Sesame-AuthCode",
+            Lifetime.startTask("Sesame-AuthCode",
                     () -> AuthCodeHelper.getAuthCode("2021005114632037"));
         } catch (Throwable t) {
             Log.printStackTrace(t);
@@ -553,7 +552,7 @@ public class ApplicationHook {
                     lastExecTime = System.currentTimeMillis();
                     try {
                         FutureTask<Boolean> checkTask = new FutureTask<>(AntMemberRpcCall::check);
-                        runInBackground("Sesame-Check", checkTask);
+                        Lifetime.startTask("Sesame-Check", checkTask);
                         if (!checkTask.get(10, TimeUnit.SECONDS)) {
                             long waitTime = 10000 - System.currentTimeMillis() + lastExecTime;
                             if (waitTime > 0) {
@@ -1525,25 +1524,23 @@ public class ApplicationHook {
                         String userId = intent.getStringExtra("userId");
                         if (StringUtil.isEmpty(userId) || Objects.equals(UserIdMap.getCurrentUid(), userId)) {
                             BroadcastReceiver.PendingResult r = goAsync();
-                            runInBackground("Sesame-Restart", () -> {
+                            runAsyncBroadcast("Sesame-Restart", r, () -> {
                                 try {
                                     initHandler(true);
                                 } catch (Throwable th) {
                                     Log.printStackTrace(TAG, th);
                                 }
-                                r.finish();
                             });
                         }
                         break;
                     case "com.eg.android.AlipayGphone.sesame.execute":
                         BroadcastReceiver.PendingResult r2 = goAsync();
-                        runInBackground("Sesame-Execute", () -> {
+                        runAsyncBroadcast("Sesame-Execute", r2, () -> {
                             try {
                                 initHandler(false);
                             } catch (Throwable th) {
                                 Log.printStackTrace(TAG, th);
                             }
-                            r2.finish();
                         });
                         break;
                     case "com.eg.android.AlipayGphone.sesame.reLogin":
@@ -1577,7 +1574,7 @@ public class ApplicationHook {
                         String deleteUserId = intent.getStringExtra("userId");
                         String deleteAccount = intent.getStringExtra("account");
                         String deleteName = intent.getStringExtra("name");
-                        runInBackground("Sesame-DeleteFriend", () -> {
+                        runAsyncBroadcast("Sesame-DeleteFriend", r4, () -> {
                             boolean success = false;
                             String message = "";
                             try {
@@ -1604,14 +1601,13 @@ public class ApplicationHook {
                                 Log.error(TAG, "sesame deleteFriend reply err:");
                                 Log.printStackTrace(TAG, th);
                             }
-                            r4.finish();
                         });
                         break;
                     }
                     case "com.eg.android.AlipayGphone.sesame.energyDynamic": {
                         // 设置页手动同步: 拉取森林能量动态写入支付宝日志, 完成后回包
                         BroadcastReceiver.PendingResult r3 = goAsync();
-                        runInBackground("Sesame-EnergyDynamic", () -> {
+                        runAsyncBroadcast("Sesame-EnergyDynamic", r3, () -> {
                             boolean success = false;
                             int lines = 0;
                             String message = "";
@@ -1643,7 +1639,6 @@ public class ApplicationHook {
                                 Log.error(TAG, "sesame energyDynamic reply err:");
                                 Log.printStackTrace(TAG, th);
                             }
-                            r3.finish();
                         });
                         break;
                     }
@@ -1705,7 +1700,7 @@ public class ApplicationHook {
         if (!featureHooksScheduled.compareAndSet(false, true)) {
             return;
         }
-        runInBackground("Sesame-FeatureHooks", () -> {
+        Lifetime.startTask("Sesame-FeatureHooks", () -> {
             try {
                 installFeatureHooks();
             } finally {
@@ -1714,15 +1709,19 @@ public class ApplicationHook {
         });
     }
 
-    private static void runInBackground(String name, Runnable task) {
-        Lifetime.start(name, () -> {
-            if (!Lifetime.enter()) return;
-            try {
-                task.run();
-            } finally {
-                Lifetime.leave();
-            }
-        });
+    private static void runAsyncBroadcast(String name, BroadcastReceiver.PendingResult pending, Runnable task) {
+        boolean accepted = false;
+        try {
+            accepted = Lifetime.startTask(name, () -> {
+                try {
+                    task.run();
+                } finally {
+                    pending.finish();
+                }
+            });
+        } finally {
+            if (!accepted) pending.finish();
+        }
     }
 
     /**

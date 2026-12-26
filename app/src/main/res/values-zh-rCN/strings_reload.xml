@@ -8,7 +8,7 @@
     <string name="reload_last_failed">上次重载失败</string>
     <string name="reload_in_progress">正在重载</string>
     <string name="reload_send">重载</string>
-    <string name="reload_confirm">在 %1$s（PID %2$d）中加载已安装的模块版本？正在执行的任务可能会中断。</string>
+    <string name="reload_confirm">在 %1$s（PID %2$d）中加载已安装的模块版本？如果进程仍有任务在执行或等待，模块可能会拒绝本次请求。</string>
     <string name="reload_service">未连接到 Xposed 服务。请在支持 API 102 的框架中启用本模块，再重试。</string>
     <string name="reload_old_api">当前框架服务版本过低，热重载需要 Xposed 服务 API 102 或更高版本。</string>
     <string name="reload_no_targets">暂无已加载模块的可用进程。请检查作用域并重新打开支付宝或钉钉。</string>

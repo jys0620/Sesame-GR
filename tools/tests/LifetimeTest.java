@@ -11,11 +11,26 @@ public final class LifetimeTest {
         Lifetime.onClose(() -> calls.append('A'));
         Lifetime.onClose(() -> calls.append('B'));
         check(Lifetime.enter());
-        check(!Lifetime.freezeIfIdle());
+        check(!Lifetime.freezeIfIdle(() -> true));
         check(!Lifetime.isRetired());
         check(calls.length() == 0);
         Lifetime.leave();
 
+        check(!Lifetime.freezeIfIdle(() -> false));
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
+        check(Lifetime.startTask("finite", () -> {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            } finally {
+                done.countDown();
+            }
+        }));
+        check(!Lifetime.freezeIfIdle(() -> true));
+        release.countDown();
+        check(done.await(3, TimeUnit.SECONDS));
         CountDownLatch ready = new CountDownLatch(1);
         AtomicBoolean stopped = new AtomicBoolean();
         Thread worker = Lifetime.start("test", () -> {
@@ -27,9 +42,14 @@ public final class LifetimeTest {
             }
         });
         check(ready.await(3, TimeUnit.SECONDS));
-        check(Lifetime.freezeIfIdle());
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (!Lifetime.freezeIfIdle(() -> true)) {
+            check(System.nanoTime() < deadline);
+            Thread.sleep(1);
+        }
+        check(!Lifetime.startTask("too-late", () -> calls.append('X')));
         check(!Lifetime.enter());
-        check(!Lifetime.freezeIfIdle());
+        check(!Lifetime.freezeIfIdle(() -> true));
         check(Lifetime.start("too-late", () -> calls.append('X')) == null);
         Lifetime.close();
         check(stopped.get() && !worker.isAlive());

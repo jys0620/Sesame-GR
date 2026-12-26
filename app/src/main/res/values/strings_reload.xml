@@ -8,7 +8,7 @@
     <string name="reload_last_failed">Last reload failed</string>
     <string name="reload_in_progress">Reload in progress</string>
     <string name="reload_send">Reload</string>
-    <string name="reload_confirm">Load the installed module in %1$s (PID %2$d)? Running tasks may be interrupted.</string>
+    <string name="reload_confirm">Load the installed module in %1$s (PID %2$d)? The module may decline if work is running or queued.</string>
     <string name="reload_service">Xposed service unavailable. Enable the module in a framework supporting API 102 and try again.</string>
     <string name="reload_old_api">Hot reload requires Xposed service API 102 or later.</string>
     <string name="reload_no_targets">No supported process has loaded the module. Check the scope and reopen Alipay or DingTalk.</string>

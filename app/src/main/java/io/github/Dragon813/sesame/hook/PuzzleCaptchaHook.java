@@ -373,7 +373,7 @@ public final class PuzzleCaptchaHook {
         if (decor == null) {
             return;
         }
-        Runnable legacy = () -> new Thread(() -> {
+        Runnable legacy = () -> Lifetime.startTask("CaptchaLegacyPageSwipe", () -> {
             try {
                 boolean handled = new Captcha1Handler()
                         .handleActivity(activity, new SimpleViewImage(decor));
@@ -390,7 +390,7 @@ public final class PuzzleCaptchaHook {
             } catch (Throwable t) {
                 Log.printStackTrace(TAG + "#页面滑动验证失败", t);
             }
-        }, "CaptchaLegacyPageSwipe").start();
+        });
         PuzzleCaptchaSolver.armPassive("XRiver页面", legacy);
     }
 
