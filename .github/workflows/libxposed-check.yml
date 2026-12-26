@@ -57,3 +57,14 @@ jobs:
 
       - name: Verify both APKs
         run: python3 tools/verify-module.py
+
+      # 手动构建完成后，只交付通过校验的 Normal 包。私钥留在签名机上。
+      - name: Export verified Normal APK for offline signing
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Sesame-Normal-unsigned-${{ github.run_id }}
+          path: app/build/outputs/apk/normal/release/*.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
